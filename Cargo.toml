@@ -1,0 +1,17 @@
+[package]
+name = "office-minions"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.86"
+
+[[bin]]
+name = "office-minions"
+path = "src/main.rs"
+
+[lib]
+name = "office_minions"
+path = "src/lib.rs"
+
+[dependencies]
+ratatui = "0.30"
+crossterm = "0.28"
