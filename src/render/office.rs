@@ -465,22 +465,23 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
         // Apply status tint over the sprite
         sprites::apply_status_tint(sprite_x, sprite_y, buf, &agent.status);
 
-        // Render the label centered within SLOT_WIDTH
+        // Render the label centered within SLOT_WIDTH.
+        // Use bright white + BOLD on a dark background for maximum readability
+        // regardless of which floor tile colour sits beneath.
         let label = agent.label();
         let label_len = label.chars().count() as u16;
         let label_x = cluster_x0 + slot.desk_x + (SLOT_WIDTH.saturating_sub(label_len)) / 2;
+        let label_style = Style::default()
+            .fg(Color::White)
+            .bg(palette::BG_DARK)
+            .add_modifier(Modifier::BOLD);
         for (ci, ch) in label.chars().enumerate() {
             let cx = label_x + ci as u16;
             let cy = label_y;
             if in_bounds(cx, cy, area) {
-                let floor_bg = if (cx + cy) % 2 == 0 {
-                    palette::FLOOR_LIGHT
-                } else {
-                    palette::FLOOR_DARK
-                };
                 buf[(cx, cy)]
                     .set_symbol(&ch.to_string())
-                    .set_style(Style::default().fg(palette::ACCENT).bg(floor_bg));
+                    .set_style(label_style);
             }
         }
     }
