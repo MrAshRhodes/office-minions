@@ -1,5 +1,6 @@
 pub mod office;
 pub mod splash;
+pub mod sprites;
 pub mod too_small;
 
 use ratatui::{buffer::Buffer, layout::Rect, widgets::Widget};

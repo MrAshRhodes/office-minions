@@ -20,12 +20,63 @@ pub enum AppState {
     Office,
 }
 
+/// The current activity status of an agent
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentStatus {
+    /// Agent is idle / not active
+    Idle,
+    /// Agent is actively working
+    Working,
+    /// Agent is waiting for input or a resource
+    Waiting,
+    /// Agent has encountered an error
+    Error,
+}
+
+/// Runtime state for a single Claude Code agent being monitored
+#[derive(Debug, Clone)]
+pub struct AgentState {
+    /// The project directory name (used as the display label)
+    pub project_name: String,
+    /// Current activity status
+    pub status: AgentStatus,
+    /// Persona sprite index (0-5), derived deterministically from project_name
+    pub persona: usize,
+}
+
+impl AgentState {
+    /// Derive a deterministic persona index (0..6) from a project name.
+    ///
+    /// Uses a simple byte-sum hash modulo 6, which is fast, stable across runs,
+    /// and produces a roughly uniform distribution over varied project names.
+    pub fn persona_from_name(name: &str) -> usize {
+        let sum: usize = name.bytes().map(|b| b as usize).sum();
+        sum % 6
+    }
+
+    /// Return a display label for this agent, truncated to at most 8 characters.
+    ///
+    /// Truncation is performed on char boundaries (not byte boundaries) so that
+    /// multi-byte UTF-8 strings do not cause panics.
+    pub fn label(&self) -> &str {
+        const MAX_CHARS: usize = 8;
+        let s = self.project_name.as_str();
+        // Find the byte offset of the 8th char boundary (or end-of-string)
+        match s.char_indices().nth(MAX_CHARS) {
+            Some((byte_idx, _)) => &s[..byte_idx],
+            None => s,
+        }
+    }
+}
+
 /// Application state
 pub struct App {
     /// Current visual state
     pub state: AppState,
     /// Set to true to exit the run loop
     pub should_quit: bool,
+    /// Active agents being monitored
+    pub agents: Vec<AgentState>,
 }
 
 impl Default for App {
@@ -35,6 +86,7 @@ impl Default for App {
                 started: Instant::now(),
             },
             should_quit: false,
+            agents: Vec::new(),
         }
     }
 }
@@ -45,6 +97,7 @@ impl App {
         Self {
             state: AppState::Splash { started },
             should_quit: false,
+            agents: Vec::new(),
         }
     }
 

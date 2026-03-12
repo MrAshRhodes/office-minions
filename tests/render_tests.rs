@@ -152,6 +152,7 @@ fn test_widget_large_area_office_state_shows_office() {
     let app = App {
         state: AppState::Office,
         should_quit: false,
+        agents: vec![],
     };
     let widget: &App = &app;
     widget.render(*buf.area(), &mut buf);
@@ -174,4 +175,113 @@ fn test_widget_large_area_splash_state_does_not_show_too_small() {
         !text.contains("cramped"),
         "Widget with large area in Splash state should NOT show too_small"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Sprite / persona tests (Phase 2)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_persona_count() {
+    use office_minions::render::sprites::PERSONAS;
+    assert_eq!(PERSONAS.len(), 6, "Must have exactly 6 persona sprites");
+}
+
+#[test]
+fn test_sprite_5x5_coverage() {
+    use office_minions::render::sprites::{render_sprite, PERSONAS};
+    let mut buf = make_buf(10, 10);
+    render_sprite(&PERSONAS[0], 0, 0, &mut buf);
+    // Count non-space symbols in the 5x5 region
+    let mut non_space = 0usize;
+    for y in 0..5u16 {
+        for x in 0..5u16 {
+            if buf[(x, y)].symbol() != " " {
+                non_space += 1;
+            }
+        }
+    }
+    assert!(
+        non_space >= 5,
+        "Sprite 0 should have at least 5 non-space symbols in 5x5 area, got {non_space}"
+    );
+}
+
+#[test]
+fn test_status_tint_working() {
+    use office_minions::app::AgentStatus;
+    use office_minions::palette;
+    use office_minions::render::sprites::status_style;
+    use ratatui::style::Color;
+
+    let style = status_style(&AgentStatus::Working);
+    assert_eq!(
+        style.fg,
+        Some(Color::Rgb(0x40, 0xE0, 0x60)),
+        "Working status should have STATUS_WORKING green fg"
+    );
+    // Verify it matches the palette constant
+    assert_eq!(
+        style.fg,
+        Some(palette::STATUS_WORKING),
+        "Working status fg must match palette::STATUS_WORKING"
+    );
+}
+
+#[test]
+fn test_status_tint_idle() {
+    use office_minions::app::AgentStatus;
+    use office_minions::render::sprites::status_style;
+    use ratatui::style::Modifier;
+
+    let style = status_style(&AgentStatus::Idle);
+    assert!(
+        style.add_modifier.contains(Modifier::DIM),
+        "Idle status must include Modifier::DIM"
+    );
+}
+
+#[test]
+fn test_status_tint_error() {
+    use office_minions::app::AgentStatus;
+    use office_minions::palette;
+    use office_minions::render::sprites::status_style;
+    use ratatui::style::Color;
+
+    let style = status_style(&AgentStatus::Error);
+    assert_eq!(
+        style.fg,
+        Some(Color::Rgb(0xE0, 0x40, 0x40)),
+        "Error status should have STATUS_ERROR red fg"
+    );
+    assert_eq!(
+        style.fg,
+        Some(palette::STATUS_ERROR),
+        "Error status fg must match palette::STATUS_ERROR"
+    );
+}
+
+#[test]
+fn test_personas_visually_distinct() {
+    use office_minions::render::sprites::PERSONAS;
+
+    // For each pair of personas, count cells that differ
+    for i in 0..6 {
+        for j in (i + 1)..6 {
+            let mut diff_count = 0usize;
+            for row in 0..5 {
+                for col in 0..5 {
+                    let (sym_i, fg_i, _bg_i) = PERSONAS[i][row][col];
+                    let (sym_j, fg_j, _bg_j) = PERSONAS[j][row][col];
+                    if sym_i != sym_j || fg_i != fg_j {
+                        diff_count += 1;
+                    }
+                }
+            }
+            assert!(
+                diff_count >= 3,
+                "Persona {i} and persona {j} must differ in at least 3 cells, got {diff_count}"
+            );
+        }
+    }
 }

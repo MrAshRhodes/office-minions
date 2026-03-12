@@ -1,5 +1,5 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use office_minions::app::{App, AppState, FRAME_RATE, SIM_TICK};
+use office_minions::app::{App, AppState, AgentState, AgentStatus, FRAME_RATE, SIM_TICK};
 use std::time::Duration;
 
 #[test]
@@ -124,4 +124,98 @@ fn test_tick_cycle_splash_to_office() {
         matches!(app.state, AppState::Office),
         "Should remain in Office after additional ticks"
     );
+}
+
+// ---------------------------------------------------------------------------
+// AgentState / AgentStatus tests (Phase 2)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_persona_range() {
+    let names = [
+        "my-project",
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "epsilon",
+        "zeta",
+        "eta",
+        "theta",
+        "iota",
+        "kappa",
+        "lambda",
+    ];
+    for name in &names {
+        let idx = AgentState::persona_from_name(name);
+        assert!(
+            idx < 6,
+            "persona_from_name({name:?}) = {idx}, expected 0..6"
+        );
+    }
+}
+
+#[test]
+fn test_persona_stable() {
+    let first = AgentState::persona_from_name("my-project");
+    let second = AgentState::persona_from_name("my-project");
+    assert_eq!(first, second, "persona_from_name must be deterministic");
+}
+
+#[test]
+fn test_persona_coverage() {
+    // Use carefully chosen names to cover all 6 values (0..=5).
+    // We generate enough names that all 6 buckets are hit.
+    let names = [
+        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j",
+        "k", "l", "m", "n", "o", "p", "q", "r", "s", "t",
+        "alpha", "beta", "gamma", "delta", "epsilon", "zeta",
+        "my-project", "office-minions", "vibe-agent", "rust-tui",
+    ];
+    let mut seen = std::collections::HashSet::new();
+    for name in &names {
+        seen.insert(AgentState::persona_from_name(name));
+    }
+    assert_eq!(
+        seen.len(),
+        6,
+        "All 6 persona values (0-5) must be reachable. Got: {seen:?}"
+    );
+}
+
+#[test]
+fn test_label_short_unchanged() {
+    let agent = AgentState {
+        project_name: "short".to_string(),
+        status: AgentStatus::Idle,
+        persona: 0,
+    };
+    assert_eq!(agent.label(), "short");
+}
+
+#[test]
+fn test_label_truncation() {
+    let agent = AgentState {
+        project_name: "vibe-agent-office".to_string(),
+        status: AgentStatus::Idle,
+        persona: 0,
+    };
+    let label = agent.label();
+    assert_eq!(
+        label.len(),
+        8,
+        "label() should return exactly 8 chars for long names, got: {label:?}"
+    );
+}
+
+#[test]
+fn test_label_utf8_safe() {
+    // "cafe\u{0301}shop" — the combining accent makes byte length > char length
+    let agent = AgentState {
+        project_name: "cafe\u{0301}shop".to_string(),
+        status: AgentStatus::Idle,
+        persona: 0,
+    };
+    // Should not panic
+    let _label = agent.label();
 }
