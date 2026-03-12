@@ -75,7 +75,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None.
+1. Redesign sprites with detailed colourful characters (area: ui)
 
 ### Blockers/Concerns
 
