@@ -7,7 +7,7 @@
 
 ### Office Rendering
 
-- [ ] **OFFICE-01**: Office tile map renders with walls, floors, desks, and furniture using Unicode block characters
+- [x] **OFFICE-01**: Office tile map renders with walls, floors, desks, and furniture using Unicode block characters
 - [x] **OFFICE-02**: Office renders immediately at startup, even with zero agents (empty desks visible)
 - [x] **OFFICE-03**: Terminal resize is handled gracefully — recalculates layout without crash or corruption
 - [x] **OFFICE-04**: Displays "terminal too small" message when below minimum size (~60x20)
@@ -32,7 +32,7 @@
 ### TUI Fundamentals
 
 - [x] **TUI-01**: User can quit with `q` or `Ctrl+C` with clean terminal restoration (raw mode + alternate screen cleanup)
-- [ ] **TUI-02**: Status bar at bottom shows agent list, states, and keyboard shortcut hints
+- [x] **TUI-02**: Status bar at bottom shows agent list, states, and keyboard shortcut hints
 - [ ] **TUI-03**: Starts without configuration — auto-discovers agents, no config file required
 - [x] **TUI-04**: Panic hook installed for terminal cleanup on crash
 
@@ -77,7 +77,7 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| OFFICE-01 | Phase 2 | Pending |
+| OFFICE-01 | Phase 2 | Complete |
 | OFFICE-02 | Phase 1 | Complete |
 | OFFICE-03 | Phase 1 | Complete |
 | OFFICE-04 | Phase 1 | Complete |
@@ -93,7 +93,7 @@
 | ANIM-03 | Phase 3 | Pending |
 | ANIM-04 | Phase 3 | Pending |
 | TUI-01 | Phase 1 | Complete |
-| TUI-02 | Phase 2 | Pending |
+| TUI-02 | Phase 2 | Complete |
 | TUI-03 | Phase 4 | Pending |
 | TUI-04 | Phase 1 | Complete |
 | DIST-01 | Phase 5 | Pending |

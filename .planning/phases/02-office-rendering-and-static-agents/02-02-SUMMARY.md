@@ -69,7 +69,7 @@ completed: 2026-03-12
 - **Duration:** ~7 min
 - **Started:** 2026-03-12T18:55:22Z
 - **Completed:** 2026-03-12T19:02:00Z
-- **Tasks:** 1 complete (Task 2 awaits human visual approval)
+- **Tasks:** 2 complete (Task 1 TDD + Task 2 visual approval)
 - **Files modified:** 4
 
 ## Accomplishments
@@ -87,12 +87,15 @@ Each task was committed atomically:
 
 1. **Task 1 RED: Failing tests for furniture/agents/status bar** - `2dfd0f0` (test)
 2. **Task 1 GREEN: Implement render_furniture, render_agents, render_status_bar** - `be7942b` (feat)
+3. **Task 2 iteration: Fix agent label contrast and boldness** - `90f1355` (fix)
+4. **Task 2: Visual approval checkpoint docs** - `32a8c81` (docs)
+5. **Post-approval: Remove debug demo agents** - `cf8a1f1` (chore)
 
 ## Files Created/Modified
 
 - `src/render/office.rs` — Major rewrite: render_office() now takes agents, added render_furniture(), render_agents(), render_status_bar(), DeskSlot, desk_slots(), helper fns
 - `src/render/mod.rs` — Updated Widget dispatch: passes `&self.agents` to render_office()
-- `src/app.rs` — Added `#[cfg(debug_assertions)]` demo agents in App::default() for visual inspection
+- `src/app.rs` — Demo agents added under `#[cfg(debug_assertions)]` for visual inspection, then removed post-approval; App::default() now returns empty Vec::new()
 - `tests/render_tests.rs` — Added 11 new tests; updated 2 existing render_office calls to 3-arg signature
 
 ## Decisions Made
@@ -138,19 +141,22 @@ None - no external service configuration required.
 
 ## Next Phase Readiness
 
-- Complete office scene with furniture, agents, labels, and status bar is fully rendered
-- Task 2 (visual checkpoint) awaits human inspection: `cargo run` should show furnished office with 6 demo agents at desks
-- After visual approval, demo agents should be removed from App::default() (Phase 4 populates via JSONL)
-- Phase 3 (animation) can begin once visual approval is received — all hooks are in place
+- Complete office scene with furniture, agents, labels, and status bar is fully rendered and human-approved
+- Demo agents removed — App::default() returns empty Vec::new(); Phase 4 will populate from JSONL
+- Phase 3 (animation) can begin — all rendering hooks (DeskSlot positions, AgentStatus tinting, 6 PERSONAS) are in place
+- Open concern: final sprite character set (full-block + half-blocks) should be cross-terminal validated during Phase 3 before committing to full animation frame sets
 
 ## Self-Check: PASSED
 
 - src/render/office.rs: FOUND
 - src/render/mod.rs: FOUND
 - tests/render_tests.rs: FOUND
+- src/app.rs: FOUND (demo agents removed)
 - 02-02-SUMMARY.md: FOUND
 - Commit be7942b (GREEN): FOUND
 - Commit 2dfd0f0 (RED): FOUND
+- Commit 90f1355 (fix label contrast): FOUND
+- Commit cf8a1f1 (remove demo agents): FOUND
 
 ---
 *Phase: 02-office-rendering-and-static-agents*
