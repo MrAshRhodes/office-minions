@@ -9,9 +9,9 @@
 
 - [ ] **OFFICE-01**: Office tile map renders with walls, floors, desks, and furniture using Unicode block characters
 - [ ] **OFFICE-02**: Office renders immediately at startup, even with zero agents (empty desks visible)
-- [ ] **OFFICE-03**: Terminal resize is handled gracefully — recalculates layout without crash or corruption
+- [x] **OFFICE-03**: Terminal resize is handled gracefully — recalculates layout without crash or corruption
 - [ ] **OFFICE-04**: Displays "terminal too small" message when below minimum size (~60x20)
-- [ ] **OFFICE-05**: Render loop runs at 30fps with decoupled 10Hz simulation tick
+- [x] **OFFICE-05**: Render loop runs at 30fps with decoupled 10Hz simulation tick
 
 ### Agent Discovery
 
@@ -31,10 +31,10 @@
 
 ### TUI Fundamentals
 
-- [ ] **TUI-01**: User can quit with `q` or `Ctrl+C` with clean terminal restoration (raw mode + alternate screen cleanup)
+- [x] **TUI-01**: User can quit with `q` or `Ctrl+C` with clean terminal restoration (raw mode + alternate screen cleanup)
 - [ ] **TUI-02**: Status bar at bottom shows agent list, states, and keyboard shortcut hints
 - [ ] **TUI-03**: Starts without configuration — auto-discovers agents, no config file required
-- [ ] **TUI-04**: Panic hook installed for terminal cleanup on crash
+- [x] **TUI-04**: Panic hook installed for terminal cleanup on crash
 
 ### Distribution
 
@@ -79,9 +79,9 @@
 |-------------|-------|--------|
 | OFFICE-01 | Phase 2 | Pending |
 | OFFICE-02 | Phase 1 | Pending |
-| OFFICE-03 | Phase 1 | Pending |
+| OFFICE-03 | Phase 1 | Complete |
 | OFFICE-04 | Phase 1 | Pending |
-| OFFICE-05 | Phase 1 | Pending |
+| OFFICE-05 | Phase 1 | Complete |
 | AGENT-01 | Phase 4 | Pending |
 | AGENT-02 | Phase 2 | Pending |
 | AGENT-03 | Phase 2 | Pending |
@@ -92,10 +92,10 @@
 | ANIM-02 | Phase 3 | Pending |
 | ANIM-03 | Phase 3 | Pending |
 | ANIM-04 | Phase 3 | Pending |
-| TUI-01 | Phase 1 | Pending |
+| TUI-01 | Phase 1 | Complete |
 | TUI-02 | Phase 2 | Pending |
 | TUI-03 | Phase 4 | Pending |
-| TUI-04 | Phase 1 | Pending |
+| TUI-04 | Phase 1 | Complete |
 | DIST-01 | Phase 5 | Pending |
 | DIST-02 | Phase 5 | Pending |
 | DIST-03 | Phase 5 | Pending |

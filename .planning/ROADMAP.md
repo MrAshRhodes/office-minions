@@ -30,7 +30,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Resizing the terminal redraws correctly without corruption or crash
   4. When the terminal is smaller than ~60x20, a readable "terminal too small" message appears instead of corrupted output
   5. The process does not peg a CPU core at idle — render loop is decoupled at 30Hz with a 10Hz simulation tick
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 
 Plans:
 - [ ] 01-01-PLAN.md — Rust project scaffold, dual-tick event loop, state machine, and event handling
@@ -88,7 +88,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Scaffold and Event Loop | 0/2 | Planning complete | - |
+| 1. Scaffold and Event Loop | 1/2 | In Progress|  |
 | 2. Office Rendering and Static Agents | 0/? | Not started | - |
 | 3. Animation and State Machine | 0/? | Not started | - |
 | 4. Live JSONL Integration | 0/? | Not started | - |
