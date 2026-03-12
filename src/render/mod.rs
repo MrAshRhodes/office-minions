@@ -23,7 +23,7 @@ impl Widget for &App {
 
         match &self.state {
             AppState::Splash { .. } => splash::render_splash(area, buf),
-            AppState::Office => office::render_office(area, buf),
+            AppState::Office => office::render_office(area, buf, &self.agents),
         }
     }
 }

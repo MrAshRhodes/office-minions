@@ -1,10 +1,14 @@
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
-    style::Style,
+    style::{Color, Modifier, Style},
+    text::{Line, Span},
+    widgets::Widget,
 };
 
+use crate::app::{AgentState, AgentStatus};
 use crate::palette;
+use crate::render::sprites;
 
 // Unicode box-drawing and block characters for walls
 /// Horizontal wall top edge (solid line along the top of the back wall)
@@ -18,13 +22,89 @@ const FLOOR_CHAR: &str = " ";
 const WALL_ROWS: u16 = 3;
 /// Vertical wall column width on left and right sides
 const WALL_COLS: u16 = 2;
-/// Reserved rows at the bottom for future status bar (Phase 2)
-const STATUS_BAR_ROWS: u16 = 1;
+/// Reserved rows at the bottom for the status bar
+pub const STATUS_BAR_ROWS: u16 = 1;
 
-/// Render the office skeleton: back wall, side walls, and checkerboard floor.
-/// The office fills the terminal area minus a bottom status bar row.
-/// Walls give the illusion of a 3-D room using retro pixel-art color depth.
-pub fn render_office(area: Rect, buf: &mut Buffer) {
+// ---------------------------------------------------------------------------
+// Furniture / desk layout constants
+// ---------------------------------------------------------------------------
+
+/// Total width of the furniture cluster (4 desks × 10 chars + 2 padding on each side)
+const CLUSTER_WIDTH: u16 = 44;
+/// Width of one desk slot (sprite width 5 + gap 5 for label centering)
+const SLOT_WIDTH: u16 = 11;
+/// Width of a desk visual element in cells
+const DESK_WIDTH: u16 = 5;
+/// Row offset (from WALL_ROWS) where the top desk row sits
+const TOP_DESK_ROW_OFFSET: u16 = 2;
+/// Row offset for the bottom desk row (additional offset below top desks)
+const BOT_DESK_ROW_OFFSET: u16 = 10;
+/// Vertical offset of the sprite below the desk (for bottom row agents)
+const SPRITE_BELOW_OFFSET: u16 = 1;
+/// Offset for the label relative to the sprite row
+const LABEL_OFFSET: u16 = 5;
+
+/// Computed desk slot position: (desk_x, desk_y, sprite_y_offset, label_below_sprite)
+/// desk_x and desk_y are relative to cluster origin (x0, y0)
+struct DeskSlot {
+    /// X position of desk (relative to cluster x0)
+    desk_x: u16,
+    /// Y position of desk (relative to cluster y0)
+    desk_y: u16,
+    /// Y position of sprite (relative to cluster y0) — can precede desk
+    sprite_y: u16,
+    /// Y position of label (relative to cluster y0)
+    label_y: u16,
+}
+
+/// Compute the 8 desk slot positions relative to the cluster origin.
+/// Desks 0-3: top row facing down (agent sprite above desk)
+/// Desks 4-7: bottom row facing up (agent sprite below desk)
+fn desk_slots(cluster_y0: u16) -> [DeskSlot; 8] {
+    // Top row: desks at row WALL_ROWS + TOP_DESK_ROW_OFFSET (y relative to buffer)
+    let top_desk_y = cluster_y0 + TOP_DESK_ROW_OFFSET;
+    // Bottom row desk Y
+    let bot_desk_y = cluster_y0 + BOT_DESK_ROW_OFFSET;
+
+    let mut slots = core::array::from_fn(|_| DeskSlot {
+        desk_x: 0,
+        desk_y: 0,
+        sprite_y: 0,
+        label_y: 0,
+    });
+
+    // Top row: sprite is above the desk
+    let sprite_y_top = top_desk_y.saturating_sub(5);
+    for (i, slot) in slots.iter_mut().enumerate().take(4) {
+        let desk_x = i as u16 * SLOT_WIDTH;
+        *slot = DeskSlot {
+            desk_x,
+            desk_y: top_desk_y,
+            sprite_y: sprite_y_top,
+            label_y: sprite_y_top + LABEL_OFFSET,
+        };
+    }
+
+    // Bottom row: sprite is below the desk
+    let sprite_y_bot = bot_desk_y + SPRITE_BELOW_OFFSET;
+    for (j, slot) in slots[4..].iter_mut().enumerate() {
+        let desk_x = j as u16 * SLOT_WIDTH;
+        *slot = DeskSlot {
+            desk_x,
+            desk_y: bot_desk_y,
+            sprite_y: sprite_y_bot,
+            label_y: sprite_y_bot + LABEL_OFFSET,
+        };
+    }
+
+    slots
+}
+
+/// Render the office skeleton: back wall, side walls, checkerboard floor,
+/// furniture (desks, whiteboard, meeting table, plants, decorations),
+/// agent sprites at desk positions with status tinting and labels,
+/// and a retro-styled status bar.
+pub fn render_office(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
     let x0 = area.left();
     let y0 = area.top();
     let x1 = area.right(); // exclusive
@@ -92,14 +172,401 @@ pub fn render_office(area: Rect, buf: &mut Buffer) {
     }
 
     // ------------------------------------------------------------------
-    // Status bar row (bottom) — dark background placeholder for Phase 2
+    // Furniture layer
     // ------------------------------------------------------------------
-    let status_y = area.bottom().saturating_sub(STATUS_BAR_ROWS);
-    for y in status_y..area.bottom() {
-        for x in x0..x1 {
-            buf[(x, y)]
-                .set_symbol(" ")
-                .set_style(Style::default().bg(palette::BG_DARK));
+    render_furniture(area, buf);
+
+    // ------------------------------------------------------------------
+    // Agent sprites and labels
+    // ------------------------------------------------------------------
+    render_agents(area, buf, agents);
+
+    // ------------------------------------------------------------------
+    // Status bar
+    // ------------------------------------------------------------------
+    render_status_bar(area, buf, agents);
+}
+
+// ---------------------------------------------------------------------------
+// render_furniture
+// ---------------------------------------------------------------------------
+
+/// Render all office furniture: whiteboard, desks, meeting table, plants,
+/// water cooler, and decorations. All positions are computed relative to
+/// a horizontally-centered cluster origin.
+fn render_furniture(area: Rect, buf: &mut Buffer) {
+    let x0 = area.left() + WALL_COLS;
+    let x1 = area.right().saturating_sub(WALL_COLS);
+    let interior_width = x1.saturating_sub(x0);
+
+    // Cluster x origin: centered in the interior
+    let cluster_x0 = x0 + interior_width.saturating_sub(CLUSTER_WIDTH) / 2;
+    let cluster_y0 = area.top() + WALL_ROWS;
+
+    // --- Whiteboard on the back wall (row y0+1, the wall face row) ---
+    render_whiteboard(area, buf);
+
+    // --- Two rows of 4 desks ---
+    let slots = desk_slots(cluster_y0);
+    for slot in &slots {
+        let dx = cluster_x0 + slot.desk_x;
+        let dy = slot.desk_y;
+        render_desk(dx, dy, buf, area);
+    }
+
+    // --- Meeting table: centered in the aisle between desk rows ---
+    let aisle_y = cluster_y0 + TOP_DESK_ROW_OFFSET + 2; // just below top desks
+    let mtbl_x = cluster_x0 + CLUSTER_WIDTH / 2 - 3;
+    render_meeting_table(mtbl_x, aisle_y, buf, area);
+
+    // --- Plants in corners of the floor area ---
+    let floor_y0 = area.top() + WALL_ROWS;
+    // Left plant (just inside left wall, below side wall)
+    render_plant(x0 + 1, floor_y0 + 1, buf, area);
+    // Right plant (just inside right wall)
+    render_plant(x1.saturating_sub(4), floor_y0 + 1, buf, area);
+
+    // --- Water cooler: near bottom-left ---
+    let wc_y = area.bottom().saturating_sub(STATUS_BAR_ROWS + 4);
+    render_water_cooler(x0 + 1, wc_y, buf, area);
+}
+
+/// Draw a desk (4 wide, 2 tall) at the given buffer position.
+/// Row 0: desk surface, Row 1: desk front panel.
+fn render_desk(x: u16, y: u16, buf: &mut Buffer, area: Rect) {
+    // Surface row
+    for dx in 0..DESK_WIDTH {
+        let cx = x + dx;
+        let cy = y;
+        if in_bounds(cx, cy, area) {
+            buf[(cx, cy)]
+                .set_symbol("\u{2588}") // full block
+                .set_style(Style::default().fg(palette::DESK_SURFACE).bg(palette::DESK_SURFACE));
         }
     }
+    // Front panel row
+    for dx in 0..DESK_WIDTH {
+        let cx = x + dx;
+        let cy = y + 1;
+        if in_bounds(cx, cy, area) {
+            buf[(cx, cy)]
+                .set_symbol("\u{2584}") // lower half block
+                .set_style(Style::default().fg(palette::DESK_FRONT).bg(palette::DESK_SURFACE));
+        }
+    }
+}
+
+/// Draw the whiteboard on the back wall, centered horizontally.
+fn render_whiteboard(area: Rect, buf: &mut Buffer) {
+    let wb_width: u16 = 16;
+    let wb_height: u16 = 2;
+    let x0 = area.left() + (area.width.saturating_sub(wb_width)) / 2;
+    let y0 = area.top() + 1; // wall face row
+
+    // Frame: top/bottom borders using box-drawing chars
+    for dx in 0..wb_width {
+        let cx = x0 + dx;
+        // Top border
+        if in_bounds(cx, y0, area) {
+            let sym = if dx == 0 {
+                "\u{250C}" // ┌
+            } else if dx == wb_width - 1 {
+                "\u{2510}" // ┐
+            } else {
+                "\u{2500}" // ─
+            };
+            buf[(cx, y0)]
+                .set_symbol(sym)
+                .set_style(Style::default().fg(palette::WHITEBOARD_FRAME).bg(palette::WALL_FACE));
+        }
+        // Content row (wb surface)
+        if wb_height >= 2 {
+            let cy = y0 + wb_height - 1;
+            if in_bounds(cx, cy, area) {
+                if dx == 0 {
+                    buf[(cx, cy)]
+                        .set_symbol("\u{2514}") // └
+                        .set_style(
+                            Style::default().fg(palette::WHITEBOARD_FRAME).bg(palette::WALL_FACE),
+                        );
+                } else if dx == wb_width - 1 {
+                    buf[(cx, cy)]
+                        .set_symbol("\u{2518}") // ┘
+                        .set_style(
+                            Style::default().fg(palette::WHITEBOARD_FRAME).bg(palette::WALL_FACE),
+                        );
+                } else {
+                    // Whiteboard surface with some scribbles
+                    let sym = match dx % 5 {
+                        1 => "\u{2500}", // ─ (scribble line)
+                        3 => "\u{00B7}", // · (dot note)
+                        _ => " ",
+                    };
+                    buf[(cx, cy)]
+                        .set_symbol(sym)
+                        .set_style(
+                            Style::default()
+                                .fg(palette::WHITEBOARD_FRAME)
+                                .bg(palette::WHITEBOARD),
+                        );
+                }
+            }
+        }
+    }
+}
+
+/// Draw a small potted plant (2 wide, 2 tall) at (x, y).
+fn render_plant(x: u16, y: u16, buf: &mut Buffer, area: Rect) {
+    // Row 0: leaves
+    if in_bounds(x, y, area) {
+        buf[(x, y)]
+            .set_symbol("\u{25B2}") // ▲ triangle (leaf shape)
+            .set_style(Style::default().fg(palette::PLANT_GREEN).bg(if (x + y) % 2 == 0 {
+                palette::FLOOR_LIGHT
+            } else {
+                palette::FLOOR_DARK
+            }));
+    }
+    if in_bounds(x + 1, y, area) {
+        buf[(x + 1, y)]
+            .set_symbol("\u{25B2}")
+            .set_style(Style::default().fg(palette::PLANT_GREEN).bg(if (x + 1 + y) % 2 == 0 {
+                palette::FLOOR_LIGHT
+            } else {
+                palette::FLOOR_DARK
+            }));
+    }
+    // Row 1: pot
+    if in_bounds(x, y + 1, area) {
+        buf[(x, y + 1)]
+            .set_symbol("\u{2584}") // ▄ lower block (pot)
+            .set_style(Style::default().fg(palette::PLANT_POT).bg(if (x + y + 1) % 2 == 0 {
+                palette::FLOOR_LIGHT
+            } else {
+                palette::FLOOR_DARK
+            }));
+    }
+    if in_bounds(x + 1, y + 1, area) {
+        buf[(x + 1, y + 1)]
+            .set_symbol("\u{2584}")
+            .set_style(
+                Style::default().fg(palette::PLANT_POT).bg(if (x + 1 + y + 1) % 2 == 0 {
+                    palette::FLOOR_LIGHT
+                } else {
+                    palette::FLOOR_DARK
+                }),
+            );
+    }
+}
+
+/// Draw a small meeting table (6 wide, 2 tall) centered at (x, y).
+fn render_meeting_table(x: u16, y: u16, buf: &mut Buffer, area: Rect) {
+    let width: u16 = 6;
+    for dx in 0..width {
+        let cx = x + dx;
+        if in_bounds(cx, y, area) {
+            buf[(cx, y)]
+                .set_symbol("\u{2580}") // ▀ top half block (table surface)
+                .set_style(Style::default().fg(palette::MEETING_TBL).bg(palette::MEETING_TBL));
+        }
+        if in_bounds(cx, y + 1, area) {
+            buf[(cx, y + 1)]
+                .set_symbol("\u{2584}") // ▄ lower half block (table leg / shadow)
+                .set_style(
+                    Style::default()
+                        .fg(Color::Rgb(0x50, 0x38, 0x18))
+                        .bg(if (cx + y + 1) % 2 == 0 {
+                            palette::FLOOR_LIGHT
+                        } else {
+                            palette::FLOOR_DARK
+                        }),
+                );
+        }
+    }
+}
+
+/// Draw a water cooler (2 wide, 3 tall) at (x, y).
+fn render_water_cooler(x: u16, y: u16, buf: &mut Buffer, area: Rect) {
+    // Jug on top
+    if in_bounds(x, y, area) {
+        buf[(x, y)]
+            .set_symbol("\u{25A0}") // ■ small square (water jug)
+            .set_style(Style::default().fg(palette::WATER_COOLER).bg(if (x + y) % 2 == 0 {
+                palette::FLOOR_LIGHT
+            } else {
+                palette::FLOOR_DARK
+            }));
+    }
+    // Body
+    if in_bounds(x, y + 1, area) {
+        buf[(x, y + 1)]
+            .set_symbol("\u{2588}") // █
+            .set_style(Style::default().fg(palette::WATER_COOLER).bg(palette::WATER_COOLER));
+    }
+    if in_bounds(x + 1, y + 1, area) {
+        buf[(x + 1, y + 1)]
+            .set_symbol("\u{2588}")
+            .set_style(Style::default().fg(palette::WATER_COOLER).bg(palette::WATER_COOLER));
+    }
+    // Base
+    if in_bounds(x, y + 2, area) {
+        buf[(x, y + 2)]
+            .set_symbol("\u{2584}") // ▄
+            .set_style(Style::default().fg(Color::Rgb(0x50, 0x50, 0x58)).bg(
+                if (x + y + 2) % 2 == 0 {
+                    palette::FLOOR_LIGHT
+                } else {
+                    palette::FLOOR_DARK
+                },
+            ));
+    }
+    if in_bounds(x + 1, y + 2, area) {
+        buf[(x + 1, y + 2)]
+            .set_symbol("\u{2584}")
+            .set_style(Style::default().fg(Color::Rgb(0x50, 0x50, 0x58)).bg(
+                if (x + 1 + y + 2) % 2 == 0 {
+                    palette::FLOOR_LIGHT
+                } else {
+                    palette::FLOOR_DARK
+                },
+            ));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// render_agents
+// ---------------------------------------------------------------------------
+
+/// Render agent sprites, status tinting, and labels at desk positions.
+/// Only the first 8 agents are rendered; overflow is shown in the status bar.
+fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
+    let displayed = agents.len().min(8);
+    if displayed == 0 {
+        return;
+    }
+
+    let x0 = area.left() + WALL_COLS;
+    let x1 = area.right().saturating_sub(WALL_COLS);
+    let interior_width = x1.saturating_sub(x0);
+    let cluster_x0 = x0 + interior_width.saturating_sub(CLUSTER_WIDTH) / 2;
+    let cluster_y0 = area.top() + WALL_ROWS;
+
+    let slots = desk_slots(cluster_y0);
+
+    for (i, agent) in agents.iter().take(8).enumerate() {
+        let slot = &slots[i];
+        let sprite_x = cluster_x0 + slot.desk_x;
+        let sprite_y = slot.sprite_y;
+        let label_y = slot.label_y;
+
+        // Render the sprite
+        sprites::render_sprite(&sprites::PERSONAS[agent.persona], sprite_x, sprite_y, buf);
+
+        // Apply status tint over the sprite
+        sprites::apply_status_tint(sprite_x, sprite_y, buf, &agent.status);
+
+        // Render the label centered within SLOT_WIDTH
+        let label = agent.label();
+        let label_len = label.chars().count() as u16;
+        let label_x = cluster_x0 + slot.desk_x + (SLOT_WIDTH.saturating_sub(label_len)) / 2;
+        for (ci, ch) in label.chars().enumerate() {
+            let cx = label_x + ci as u16;
+            let cy = label_y;
+            if in_bounds(cx, cy, area) {
+                let floor_bg = if (cx + cy) % 2 == 0 {
+                    palette::FLOOR_LIGHT
+                } else {
+                    palette::FLOOR_DARK
+                };
+                buf[(cx, cy)]
+                    .set_symbol(&ch.to_string())
+                    .set_style(Style::default().fg(palette::ACCENT).bg(floor_bg));
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// render_status_bar
+// ---------------------------------------------------------------------------
+
+/// Render the status bar in the bottom reserved row with agent counts,
+/// status colors, and keyboard hint.
+fn render_status_bar(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
+    let status_y = area.bottom().saturating_sub(STATUS_BAR_ROWS);
+    let x0 = area.left();
+    let x1 = area.right();
+
+    // Fill the entire row with STATUS_BAR_BG
+    for x in x0..x1 {
+        buf[(x, status_y)]
+            .set_symbol(" ")
+            .set_style(Style::default().bg(palette::STATUS_BAR_BG));
+    }
+
+    // Count agents by status
+    let working = agents.iter().filter(|a| a.status == AgentStatus::Working).count();
+    let waiting = agents.iter().filter(|a| a.status == AgentStatus::Waiting).count();
+    let idle = agents.iter().filter(|a| a.status == AgentStatus::Idle).count();
+    let error = agents.iter().filter(|a| a.status == AgentStatus::Error).count();
+    let overflow = agents.len().saturating_sub(8);
+
+    // Build spans
+    let mut spans: Vec<Span> = Vec::new();
+    spans.push(Span::styled(
+        " Office Minions ",
+        Style::default()
+            .fg(palette::ACCENT)
+            .add_modifier(Modifier::BOLD),
+    ));
+    spans.push(Span::styled("| ", Style::default().fg(Color::DarkGray)));
+    spans.push(Span::styled(
+        format!("{working} working"),
+        Style::default().fg(palette::STATUS_WORKING),
+    ));
+    spans.push(Span::styled("  ", Style::default()));
+    spans.push(Span::styled(
+        format!("{waiting} waiting"),
+        Style::default().fg(palette::STATUS_WAITING),
+    ));
+    spans.push(Span::styled("  ", Style::default()));
+    spans.push(Span::styled(
+        format!("{idle} idle"),
+        Style::default().fg(palette::STATUS_IDLE),
+    ));
+    if error > 0 {
+        spans.push(Span::styled("  ", Style::default()));
+        spans.push(Span::styled(
+            format!("{error} error"),
+            Style::default().fg(palette::STATUS_ERROR),
+        ));
+    }
+    if overflow > 0 {
+        spans.push(Span::styled("  ", Style::default()));
+        spans.push(Span::styled(
+            format!("+{overflow} more"),
+            Style::default().fg(Color::DarkGray),
+        ));
+    }
+    spans.push(Span::styled("  ", Style::default()));
+    spans.push(Span::styled("| q:quit", Style::default().fg(Color::DarkGray)));
+
+    let line = Line::from(spans);
+    let status_rect = Rect {
+        x: x0,
+        y: status_y,
+        width: x1 - x0,
+        height: 1,
+    };
+    line.render(status_rect, buf);
+}
+
+// ---------------------------------------------------------------------------
+// Utility
+// ---------------------------------------------------------------------------
+
+/// Check if (x, y) is inside the buffer area bounds.
+#[inline]
+fn in_bounds(x: u16, y: u16, area: Rect) -> bool {
+    x >= area.left() && x < area.right() && y >= area.top() && y < area.bottom()
 }

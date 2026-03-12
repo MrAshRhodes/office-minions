@@ -81,12 +81,47 @@ pub struct App {
 
 impl Default for App {
     fn default() -> Self {
+        #[cfg(debug_assertions)]
+        let agents = vec![
+            AgentState {
+                project_name: "my-project".to_string(),
+                status: AgentStatus::Working,
+                persona: AgentState::persona_from_name("my-project"),
+            },
+            AgentState {
+                project_name: "api-gateway".to_string(),
+                status: AgentStatus::Waiting,
+                persona: AgentState::persona_from_name("api-gateway"),
+            },
+            AgentState {
+                project_name: "data-pipeline".to_string(),
+                status: AgentStatus::Idle,
+                persona: AgentState::persona_from_name("data-pipeline"),
+            },
+            AgentState {
+                project_name: "frontend-ui".to_string(),
+                status: AgentStatus::Error,
+                persona: AgentState::persona_from_name("frontend-ui"),
+            },
+            AgentState {
+                project_name: "auth-service".to_string(),
+                status: AgentStatus::Working,
+                persona: AgentState::persona_from_name("auth-service"),
+            },
+            AgentState {
+                project_name: "ml-trainer".to_string(),
+                status: AgentStatus::Working,
+                persona: AgentState::persona_from_name("ml-trainer"),
+            },
+        ];
+        #[cfg(not(debug_assertions))]
+        let agents = Vec::new();
         Self {
             state: AppState::Splash {
                 started: Instant::now(),
             },
             should_quit: false,
-            agents: Vec::new(),
+            agents,
         }
     }
 }
