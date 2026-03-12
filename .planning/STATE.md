@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Completed 02-01-PLAN.md
-last_updated: "2026-03-12T18:54:13.863Z"
+stopped_at: "Checkpoint 02-02-PLAN.md Task 2: awaiting visual approval of office scene"
+last_updated: "2026-03-12T19:01:02.974Z"
 last_activity: 2026-03-12 — Plan 02 executed (visual renderers, human approved)
 progress:
   total_phases: 5
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 4
-  completed_plans: 3
+  completed_plans: 4
   percent: 100
 ---
 
@@ -51,6 +51,7 @@ Progress: [██████████] 100%
 
 *Updated after each plan completion*
 | Phase 02-office-rendering-and-static-agents P01 | 3 | 1 tasks | 7 files |
+| Phase 02-office-rendering-and-static-agents P02 | 7 | 1 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,10 @@ Recent decisions affecting current work:
 - [Phase 02-01]: EMPTY sentinel (space + Color::Reset) skipped in render_sprite() to prevent floor tile corruption when drawing sprites
 - [Phase 02-01]: persona_from_name: byte-sum mod 6 for deterministic cross-platform persona assignment
 - [Phase 02-01]: label() uses char_indices().nth(8) for UTF-8-safe truncation at char boundaries
+- [Phase 02-02]: render_office() extended to accept &[AgentState] — all call sites updated, widget dispatch passes self.agents
+- [Phase 02-02]: DeskSlot struct precomputes 8 positions once; top-row sprites above desk, bottom-row sprites below desk
+- [Phase 02-02]: Status bar uses Line::from(Vec<Span>) + render() for multi-color inline text — no manual cell writes
+- [Phase 02-02]: Demo agents under #[cfg(debug_assertions)] in App::default() — compiled out in --release; Phase 4 populates from JSONL
 
 ### Pending Todos
 
@@ -90,6 +95,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-03-12T18:54:13.860Z
-Stopped at: Completed 02-01-PLAN.md
+Last session: 2026-03-12T19:01:02.971Z
+Stopped at: Checkpoint 02-02-PLAN.md Task 2: awaiting visual approval of office scene
 Resume file: None

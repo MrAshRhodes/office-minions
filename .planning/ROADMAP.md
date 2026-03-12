@@ -13,7 +13,7 @@ Build a terminal-based ASCII pixel-art office where animated characters represen
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Scaffold and Event Loop** - Proven binary with decoupled render loop, panic safety, and static office skeleton
-- [ ] **Phase 2: Office Rendering and Static Agents** - Charming pixel-art office with sprite characters at desks, all visual primitives validated
+- [x] **Phase 2: Office Rendering and Static Agents** - Charming pixel-art office with sprite characters at desks, all visual primitives validated (completed 2026-03-12)
 - [ ] **Phase 3: Animation and State Machine** - Agents animate with activity-mapped poses and speech bubbles driven by mock events
 - [ ] **Phase 4: Live JSONL Integration** - Real Claude Code sessions discovered and displayed; product is genuinely useful
 - [ ] **Phase 5: Polish and Distribution** - Installable binary with CLI flags and polished entry/exit animations
@@ -46,7 +46,7 @@ Plans:
   3. Each agent sprite has an identification label visible beneath or beside it
   4. At least 3 distinct persona variants exist and are visually distinguishable from one another
   5. A status bar at the bottom shows agent list, current states, and keyboard shortcut hints
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
 Plans:
 - [ ] 02-01-PLAN.md — Data model (AgentStatus/AgentState), palette extensions, 6 chibi persona sprites, and unit tests
@@ -93,7 +93,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Scaffold and Event Loop | 2/2 | Complete | 2026-03-12 |
-| 2. Office Rendering and Static Agents | 1/2 | In Progress|  |
+| 2. Office Rendering and Static Agents | 2/2 | Complete   | 2026-03-12 |
 | 3. Animation and State Machine | 0/? | Not started | - |
 | 4. Live JSONL Integration | 0/? | Not started | - |
 | 5. Polish and Distribution | 0/? | Not started | - |
