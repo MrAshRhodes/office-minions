@@ -16,11 +16,11 @@
 ### Agent Discovery
 
 - [ ] **AGENT-01**: Auto-discovers Claude Code agents by scanning `~/.claude/projects/` for JSONL transcript files
-- [ ] **AGENT-02**: Agents rendered as 5x5 medium sprites at assigned desk positions
-- [ ] **AGENT-03**: Each agent displays identification label (truncated project directory or session ID)
-- [ ] **AGENT-04**: Agent status is color-coded (idle=dim white, working=green, waiting=yellow, error=red)
+- [x] **AGENT-02**: Agents rendered as 5x5 medium sprites at assigned desk positions
+- [x] **AGENT-03**: Each agent displays identification label (truncated project directory or session ID)
+- [x] **AGENT-04**: Agent status is color-coded (idle=dim white, working=green, waiting=yellow, error=red)
 - [ ] **AGENT-05**: New agents appear when new JSONL files are discovered; agents marked idle/gone when sessions end
-- [ ] **AGENT-06**: 3-6 persona variants assigned by session hash for visual variety
+- [x] **AGENT-06**: 3-6 persona variants assigned by session hash for visual variety
 
 ### Animation & Activity
 
@@ -83,11 +83,11 @@
 | OFFICE-04 | Phase 1 | Complete |
 | OFFICE-05 | Phase 1 | Complete |
 | AGENT-01 | Phase 4 | Pending |
-| AGENT-02 | Phase 2 | Pending |
-| AGENT-03 | Phase 2 | Pending |
-| AGENT-04 | Phase 2 | Pending |
+| AGENT-02 | Phase 2 | Complete |
+| AGENT-03 | Phase 2 | Complete |
+| AGENT-04 | Phase 2 | Complete |
 | AGENT-05 | Phase 4 | Pending |
-| AGENT-06 | Phase 2 | Pending |
+| AGENT-06 | Phase 2 | Complete |
 | ANIM-01 | Phase 3 | Pending |
 | ANIM-02 | Phase 3 | Pending |
 | ANIM-03 | Phase 3 | Pending |

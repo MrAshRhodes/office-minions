@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Phase 2 context gathered
-last_updated: "2026-03-12T18:23:36.242Z"
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-03-12T18:54:13.863Z"
 last_activity: 2026-03-12 — Plan 02 executed (visual renderers, human approved)
 progress:
   total_phases: 5
   completed_phases: 1
-  total_plans: 2
-  completed_plans: 2
+  total_plans: 4
+  completed_plans: 3
   percent: 100
 ---
 
@@ -50,6 +50,7 @@ Progress: [██████████] 100%
 - Trend: —
 
 *Updated after each plan completion*
+| Phase 02-office-rendering-and-static-agents P01 | 3 | 1 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -72,6 +73,10 @@ Recent decisions affecting current work:
 - [01-01]: ratatui 0.30 impl Widget for &App pattern (not WidgetRef) per Pitfall 6
 - [Phase 01-02]: Size guard code threshold is 60x20 but display message reads 'Need at least: 80x24' for comfortable headroom in the user-facing message
 - [Phase 01-02]: office.rs reserves bottom row for Phase 2 status bar; render tests use Buffer::empty for fast deterministic assertions without terminal I/O
+- [Phase 02-01]: SpriteCell as (&'static str, Color, Color) tuple keeps sprite data as pure const with no heap allocation
+- [Phase 02-01]: EMPTY sentinel (space + Color::Reset) skipped in render_sprite() to prevent floor tile corruption when drawing sprites
+- [Phase 02-01]: persona_from_name: byte-sum mod 6 for deterministic cross-platform persona assignment
+- [Phase 02-01]: label() uses char_indices().nth(8) for UTF-8-safe truncation at char boundaries
 
 ### Pending Todos
 
@@ -85,6 +90,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-03-12T18:23:36.234Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-office-rendering-and-static-agents/02-CONTEXT.md
+Last session: 2026-03-12T18:54:13.860Z
+Stopped at: Completed 02-01-PLAN.md
+Resume file: None
