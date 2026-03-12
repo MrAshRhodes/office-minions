@@ -1,3 +1,19 @@
+---
+gsd_state_version: 1.0
+milestone: v1.0
+milestone_name: milestone
+status: completed
+stopped_at: Completed 01-scaffold-and-event-loop/01-02-PLAN.md
+last_updated: "2026-03-12T17:58:15.877Z"
+last_activity: 2026-03-12 — Plan 01 executed
+progress:
+  total_phases: 5
+  completed_phases: 1
+  total_plans: 2
+  completed_plans: 2
+  percent: 100
+---
+
 # Project State
 
 ## Project Reference
@@ -5,32 +21,32 @@
 See: .planning/PROJECT.md (updated 2026-03-12)
 
 **Core value:** Users can see at a glance what every running Claude Code agent is doing, represented as animated characters in a charming ASCII office
-**Current focus:** Phase 1 — Scaffold and Event Loop
+**Current focus:** Phase 2 — Office Rendering and Static Agents
 
 ## Current Position
 
-Phase: 1 of 5 (Scaffold and Event Loop)
-Plan: 1 of 1 in current phase
-Status: Plan 01 complete
-Last activity: 2026-03-12 — Plan 01 executed
+Phase: 1 of 5 (Scaffold and Event Loop) — COMPLETE
+Plan: 2 of 2 in phase 1
+Status: Phase 1 complete — ready for Phase 2
+Last activity: 2026-03-12 — Plan 02 executed (visual renderers, human approved)
 
-Progress: [█░░░░░░░░░] 10%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1
-- Average duration: 4min
-- Total execution time: 0.1 hours
+- Total plans completed: 2
+- Average duration: ~10min
+- Total execution time: ~0.3 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-scaffold-and-event-loop | 1 | 4min | 4min |
+| 01-scaffold-and-event-loop | 2 | ~19min | ~10min |
 
 **Recent Trend:**
-- Last 5 plans: 4min
+- Last 5 plans: 4min, 15min
 - Trend: —
 
 *Updated after each plan completion*
@@ -54,6 +70,8 @@ Recent decisions affecting current work:
 - [01-01]: FRAME_RATE=33ms and SIM_TICK=100ms are pub constants for testability
 - [01-01]: AppState::Splash carries started: Instant inline; App::with_splash_start() for deterministic time tests
 - [01-01]: ratatui 0.30 impl Widget for &App pattern (not WidgetRef) per Pitfall 6
+- [Phase 01-02]: Size guard code threshold is 60x20 but display message reads 'Need at least: 80x24' for comfortable headroom in the user-facing message
+- [Phase 01-02]: office.rs reserves bottom row for Phase 2 status bar; render tests use Buffer::empty for fast deterministic assertions without terminal I/O
 
 ### Pending Todos
 
@@ -67,6 +85,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12
-Stopped at: Completed 01-scaffold-and-event-loop/01-01-PLAN.md
-Resume file: .planning/phases/01-scaffold-and-event-loop/01-01-SUMMARY.md
+Last session: 2026-03-12T17:58:15.873Z
+Stopped at: Completed 01-scaffold-and-event-loop/01-02-PLAN.md
+Resume file: None

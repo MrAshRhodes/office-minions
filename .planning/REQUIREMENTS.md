@@ -8,9 +8,9 @@
 ### Office Rendering
 
 - [ ] **OFFICE-01**: Office tile map renders with walls, floors, desks, and furniture using Unicode block characters
-- [ ] **OFFICE-02**: Office renders immediately at startup, even with zero agents (empty desks visible)
+- [x] **OFFICE-02**: Office renders immediately at startup, even with zero agents (empty desks visible)
 - [x] **OFFICE-03**: Terminal resize is handled gracefully — recalculates layout without crash or corruption
-- [ ] **OFFICE-04**: Displays "terminal too small" message when below minimum size (~60x20)
+- [x] **OFFICE-04**: Displays "terminal too small" message when below minimum size (~60x20)
 - [x] **OFFICE-05**: Render loop runs at 30fps with decoupled 10Hz simulation tick
 
 ### Agent Discovery
@@ -78,9 +78,9 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | OFFICE-01 | Phase 2 | Pending |
-| OFFICE-02 | Phase 1 | Pending |
+| OFFICE-02 | Phase 1 | Complete |
 | OFFICE-03 | Phase 1 | Complete |
-| OFFICE-04 | Phase 1 | Pending |
+| OFFICE-04 | Phase 1 | Complete |
 | OFFICE-05 | Phase 1 | Complete |
 | AGENT-01 | Phase 4 | Pending |
 | AGENT-02 | Phase 2 | Pending |

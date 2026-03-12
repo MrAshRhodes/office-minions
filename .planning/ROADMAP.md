@@ -12,7 +12,7 @@ Build a terminal-based ASCII pixel-art office where animated characters represen
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Scaffold and Event Loop** - Proven binary with decoupled render loop, panic safety, and static office skeleton
+- [x] **Phase 1: Scaffold and Event Loop** - Proven binary with decoupled render loop, panic safety, and static office skeleton
 - [ ] **Phase 2: Office Rendering and Static Agents** - Charming pixel-art office with sprite characters at desks, all visual primitives validated
 - [ ] **Phase 3: Animation and State Machine** - Agents animate with activity-mapped poses and speech bubbles driven by mock events
 - [ ] **Phase 4: Live JSONL Integration** - Real Claude Code sessions discovered and displayed; product is genuinely useful
@@ -30,11 +30,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Resizing the terminal redraws correctly without corruption or crash
   4. When the terminal is smaller than ~60x20, a readable "terminal too small" message appears instead of corrupted output
   5. The process does not peg a CPU core at idle — render loop is decoupled at 30Hz with a 10Hz simulation tick
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans executed
 
 Plans:
-- [ ] 01-01-PLAN.md — Rust project scaffold, dual-tick event loop, state machine, and event handling
-- [ ] 01-02-PLAN.md — Visual renderers (splash, office skeleton, too-small) and human approval
+- [x] 01-01-PLAN.md — Rust project scaffold, dual-tick event loop, state machine, and event handling
+- [x] 01-02-PLAN.md — Visual renderers (splash, office skeleton, too-small) and human approval
 
 ### Phase 2: Office Rendering and Static Agents
 **Goal**: The office looks like an office — walls, desks, and furniture rendered in Unicode block characters with placeholder agent sprites at assigned seats, color-coded and labeled
@@ -88,7 +88,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Scaffold and Event Loop | 1/2 | In Progress|  |
+| 1. Scaffold and Event Loop | 2/2 | Complete | 2026-03-12 |
 | 2. Office Rendering and Static Agents | 0/? | Not started | - |
 | 3. Animation and State Machine | 0/? | Not started | - |
 | 4. Live JSONL Integration | 0/? | Not started | - |
