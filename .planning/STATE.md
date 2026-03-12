@@ -75,7 +75,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-1. Redesign office agent sprites (area: ui)
+None.
 
 ### Blockers/Concerns
 
