@@ -77,34 +77,34 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| OFFICE-01 | — | Pending |
-| OFFICE-02 | — | Pending |
-| OFFICE-03 | — | Pending |
-| OFFICE-04 | — | Pending |
-| OFFICE-05 | — | Pending |
-| AGENT-01 | — | Pending |
-| AGENT-02 | — | Pending |
-| AGENT-03 | — | Pending |
-| AGENT-04 | — | Pending |
-| AGENT-05 | — | Pending |
-| AGENT-06 | — | Pending |
-| ANIM-01 | — | Pending |
-| ANIM-02 | — | Pending |
-| ANIM-03 | — | Pending |
-| ANIM-04 | — | Pending |
-| TUI-01 | — | Pending |
-| TUI-02 | — | Pending |
-| TUI-03 | — | Pending |
-| TUI-04 | — | Pending |
-| DIST-01 | — | Pending |
-| DIST-02 | — | Pending |
-| DIST-03 | — | Pending |
+| OFFICE-01 | Phase 2 | Pending |
+| OFFICE-02 | Phase 1 | Pending |
+| OFFICE-03 | Phase 1 | Pending |
+| OFFICE-04 | Phase 1 | Pending |
+| OFFICE-05 | Phase 1 | Pending |
+| AGENT-01 | Phase 4 | Pending |
+| AGENT-02 | Phase 2 | Pending |
+| AGENT-03 | Phase 2 | Pending |
+| AGENT-04 | Phase 2 | Pending |
+| AGENT-05 | Phase 4 | Pending |
+| AGENT-06 | Phase 2 | Pending |
+| ANIM-01 | Phase 3 | Pending |
+| ANIM-02 | Phase 3 | Pending |
+| ANIM-03 | Phase 3 | Pending |
+| ANIM-04 | Phase 3 | Pending |
+| TUI-01 | Phase 1 | Pending |
+| TUI-02 | Phase 2 | Pending |
+| TUI-03 | Phase 4 | Pending |
+| TUI-04 | Phase 1 | Pending |
+| DIST-01 | Phase 5 | Pending |
+| DIST-02 | Phase 5 | Pending |
+| DIST-03 | Phase 5 | Pending |
 
 **Coverage:**
 - v1 requirements: 22 total
-- Mapped to phases: 0
-- Unmapped: 22 ⚠️
+- Mapped to phases: 22
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-12*
-*Last updated: 2026-03-12 after initial definition*
+*Last updated: 2026-03-12 after roadmap creation*
