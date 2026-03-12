@@ -1,5 +1,5 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use office_minions::app::{App, AppState};
+use office_minions::app::{App, AppState, FRAME_RATE, SIM_TICK};
 use std::time::Duration;
 
 #[test]
@@ -74,4 +74,54 @@ fn test_resize_event_does_not_panic_or_quit() {
     let mut app = App::default();
     app.handle_event(Event::Resize(120, 40));
     assert!(!app.should_quit, "Resize event should not set should_quit");
+}
+
+#[test]
+fn test_dual_tick_constants() {
+    // Verify FRAME_RATE = 33ms (~30fps) and SIM_TICK = 100ms (10Hz)
+    assert_eq!(
+        FRAME_RATE,
+        Duration::from_millis(33),
+        "FRAME_RATE must be 33ms for ~30fps"
+    );
+    assert_eq!(
+        SIM_TICK,
+        Duration::from_millis(100),
+        "SIM_TICK must be 100ms for 10Hz"
+    );
+    // SIM_TICK should be ~3x slower than FRAME_RATE (decoupled rates)
+    assert!(
+        SIM_TICK > FRAME_RATE,
+        "Simulation tick must be slower than render frame rate"
+    );
+}
+
+#[test]
+fn test_tick_cycle_splash_to_office() {
+    use std::time::Instant;
+    // Test the full tick cycle: app starts in Splash, ticks multiple times,
+    // transitions to Office once 750ms have elapsed.
+    let past = Instant::now() - Duration::from_millis(760);
+    let mut app = App::with_splash_start(past);
+
+    // Should still be Splash before tick
+    assert!(
+        matches!(app.state, AppState::Splash { .. }),
+        "Should be in Splash before tick"
+    );
+
+    // First tick transitions to Office
+    app.tick();
+    assert!(
+        matches!(app.state, AppState::Office),
+        "Should be in Office after tick with elapsed > 750ms"
+    );
+
+    // Subsequent ticks don't break anything
+    app.tick();
+    app.tick();
+    assert!(
+        matches!(app.state, AppState::Office),
+        "Should remain in Office after additional ticks"
+    );
 }

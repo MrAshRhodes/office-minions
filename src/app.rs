@@ -5,9 +5,9 @@ use crossterm::event::{self, Event};
 use crate::events;
 
 /// Frame render rate: ~30fps
-const FRAME_RATE: Duration = Duration::from_millis(33);
+pub const FRAME_RATE: Duration = Duration::from_millis(33);
 /// Simulation tick rate: 10Hz
-const SIM_TICK: Duration = Duration::from_millis(100);
+pub const SIM_TICK: Duration = Duration::from_millis(100);
 /// Splash screen display duration before transitioning to Office
 const SPLASH_DURATION: Duration = Duration::from_millis(750);
 
