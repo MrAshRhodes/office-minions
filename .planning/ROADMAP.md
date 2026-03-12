@@ -46,7 +46,11 @@ Plans:
   3. Each agent sprite has an identification label visible beneath or beside it
   4. At least 3 distinct persona variants exist and are visually distinguishable from one another
   5. A status bar at the bottom shows agent list, current states, and keyboard shortcut hints
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — Data model (AgentStatus/AgentState), palette extensions, 6 chibi persona sprites, and unit tests
+- [ ] 02-02-PLAN.md — Office furniture rendering, agent placement with tinting/labels, status bar, and visual approval
 
 ### Phase 3: Animation and State Machine
 **Goal**: Agents come alive — activity-mapped sprite poses and speech bubbles respond to state transitions, validated against mock events before any file I/O is introduced
@@ -89,7 +93,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Scaffold and Event Loop | 2/2 | Complete | 2026-03-12 |
-| 2. Office Rendering and Static Agents | 0/? | Not started | - |
+| 2. Office Rendering and Static Agents | 0/2 | Planned | - |
 | 3. Animation and State Machine | 0/? | Not started | - |
 | 4. Live JSONL Integration | 0/? | Not started | - |
 | 5. Polish and Distribution | 0/? | Not started | - |
