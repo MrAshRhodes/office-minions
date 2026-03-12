@@ -11,8 +11,8 @@ See: .planning/PROJECT.md (updated 2026-03-12)
 
 Phase: 1 of 5 (Scaffold and Event Loop)
 Plan: 0 of ? in current phase
-Status: Ready to plan
-Last activity: 2026-03-12 — Roadmap created
+Status: Context gathered, ready to plan
+Last activity: 2026-03-12 — Phase 1 context gathered
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -46,6 +46,10 @@ Recent decisions affecting current work:
 - [Pre-build]: Fixed office layout (not configurable) for v1 simplicity
 - [Pre-build]: View-only (no interactive controls) for v1 focused scope
 - [Pre-build]: 5x5 sprites for recognizable poses; real JSONL only (no demo mode)
+- [Phase 1]: Product renamed to "Office Minions" — binary: office-minions, crate: office-minions
+- [Phase 1]: Retro pixel color palette (saturated 8/16-bit era), checkerboard floor tiles
+- [Phase 1]: Brief ASCII splash screen with fade transition to office
+- [Phase 1]: Office scales with terminal size, playful in-character "too small" message
 
 ### Pending Todos
 
@@ -60,5 +64,5 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-03-12
-Stopped at: Roadmap created, ready to begin Phase 1 planning
-Resume file: None
+Stopped at: Phase 1 context gathered, ready to plan
+Resume file: .planning/phases/01-scaffold-and-event-loop/01-CONTEXT.md
