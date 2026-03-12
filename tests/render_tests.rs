@@ -1,4 +1,4 @@
-use office_minions::app::{App, AppState};
+use office_minions::app::{AgentState, AgentStatus, App, AppState};
 use ratatui::{buffer::Buffer, layout::Rect, widgets::Widget};
 use std::time::Instant;
 
@@ -67,7 +67,7 @@ fn test_too_small_shows_required_dimensions() {
 #[test]
 fn test_office_checkerboard_alternates_colors() {
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
     // Check the floor area — pick a row well inside the floor (row 3 from top)
     // Adjacent floor cells must have different background colors
     let area = *buf.area();
@@ -87,7 +87,7 @@ fn test_office_floor_uses_palette_colors() {
     use ratatui::style::Color;
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
     // Gather all unique background colors used in the floor area
     let area = *buf.area();
     let floor_y = area.top() + 3;
@@ -284,4 +284,250 @@ fn test_personas_visually_distinct() {
             );
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: Furniture, agent placement, labels, status bar tests
+// ---------------------------------------------------------------------------
+
+// Helper: create an AgentState for tests
+fn make_agent(name: &str, status: AgentStatus) -> AgentState {
+    let persona = AgentState::persona_from_name(name);
+    AgentState {
+        project_name: name.to_string(),
+        status,
+        persona,
+    }
+}
+
+#[test]
+fn test_furniture_renders_desks() {
+    use office_minions::palette;
+
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
+    // Scan the full buffer for any cell with DESK_SURFACE bg color
+    let area = *buf.area();
+    let mut desk_cells = 0usize;
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            if buf[(x, y)].style().bg == Some(palette::DESK_SURFACE) {
+                desk_cells += 1;
+            }
+        }
+    }
+    assert!(
+        desk_cells >= 4,
+        "Office should have at least 4 cells with DESK_SURFACE background, found {desk_cells}"
+    );
+}
+
+#[test]
+fn test_furniture_renders_whiteboard() {
+    use office_minions::palette;
+
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
+    // Scan the back wall rows for WHITEBOARD color (bg or fg)
+    let area = *buf.area();
+    let mut wb_cells = 0usize;
+    for y in area.top()..area.top() + 4 {
+        for x in area.left()..area.right() {
+            let style = buf[(x, y)].style();
+            if style.bg == Some(palette::WHITEBOARD) || style.fg == Some(palette::WHITEBOARD) {
+                wb_cells += 1;
+            }
+        }
+    }
+    assert!(
+        wb_cells >= 4,
+        "Whiteboard should occupy at least 4 cells in the back wall area, found {wb_cells}"
+    );
+}
+
+#[test]
+fn test_furniture_renders_plant() {
+    use office_minions::palette;
+
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
+    // Scan buffer for any cell with PLANT_GREEN fg
+    let area = *buf.area();
+    let mut plant_cells = 0usize;
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            if buf[(x, y)].style().fg == Some(palette::PLANT_GREEN) {
+                plant_cells += 1;
+            }
+        }
+    }
+    assert!(
+        plant_cells >= 1,
+        "Office should have at least 1 cell with PLANT_GREEN fg, found {plant_cells}"
+    );
+}
+
+#[test]
+fn test_agent_sprite_at_desk() {
+    let agent = make_agent("my-project", AgentStatus::Working);
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    // Scan the entire buffer for non-space symbols (sprite was rendered somewhere)
+    let area = *buf.area();
+    let mut non_space = 0usize;
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            if buf[(x, y)].symbol() != " " {
+                non_space += 1;
+            }
+        }
+    }
+    // With an agent present, there should be non-space sprite characters visible
+    assert!(
+        non_space >= 5,
+        "Office with an agent should have at least 5 non-space cells (sprite), found {non_space}"
+    );
+}
+
+#[test]
+fn test_agent_label_rendered() {
+    let agent = make_agent("my-project", AgentStatus::Working);
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    // Scan buffer text for label (truncated to 8 chars = "my-proje")
+    let text = buf_text(&buf);
+    assert!(
+        text.contains("my-proje"),
+        "Buffer should contain truncated agent label 'my-proje', text snippet: {:?}",
+        &text[..text.len().min(200)]
+    );
+}
+
+#[test]
+fn test_agent_working_tint() {
+    use office_minions::palette;
+
+    let agent = make_agent("test-proj", AgentStatus::Working);
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    // Find cells with STATUS_WORKING green fg anywhere in the buffer
+    let area = *buf.area();
+    let mut green_cells = 0usize;
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            if buf[(x, y)].style().fg == Some(palette::STATUS_WORKING) {
+                green_cells += 1;
+            }
+        }
+    }
+    assert!(
+        green_cells >= 1,
+        "Working agent should produce at least 1 cell with STATUS_WORKING green fg, found {green_cells}"
+    );
+}
+
+#[test]
+fn test_agent_idle_tint() {
+    use ratatui::style::Modifier;
+
+    let agent = make_agent("idle-proj", AgentStatus::Idle);
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    // Find cells with DIM modifier anywhere in the buffer
+    let area = *buf.area();
+    let mut dim_cells = 0usize;
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            if buf[(x, y)].style().add_modifier.contains(Modifier::DIM) {
+                dim_cells += 1;
+            }
+        }
+    }
+    assert!(
+        dim_cells >= 1,
+        "Idle agent should produce at least 1 cell with DIM modifier, found {dim_cells}"
+    );
+}
+
+#[test]
+fn test_status_bar_quit_hint() {
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
+    // Check the last row for "q:quit"
+    let area = *buf.area();
+    let last_y = area.bottom() - 1;
+    let mut row_text = String::new();
+    for x in area.left()..area.right() {
+        row_text.push_str(buf[(x, last_y)].symbol());
+    }
+    assert!(
+        row_text.contains("q:quit"),
+        "Status bar should contain 'q:quit', got: {row_text:?}"
+    );
+}
+
+#[test]
+fn test_status_bar_working_count() {
+    let agents = vec![
+        make_agent("proj-a", AgentStatus::Working),
+        make_agent("proj-b", AgentStatus::Working),
+    ];
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
+    // Check the last row for "2 working"
+    let area = *buf.area();
+    let last_y = area.bottom() - 1;
+    let mut row_text = String::new();
+    for x in area.left()..area.right() {
+        row_text.push_str(buf[(x, last_y)].symbol());
+    }
+    assert!(
+        row_text.contains("2 working"),
+        "Status bar should contain '2 working', got: {row_text:?}"
+    );
+}
+
+#[test]
+fn test_status_bar_overflow() {
+    // 10 agents — only first 8 are rendered, so "+2 more" appears
+    let agents: Vec<AgentState> = (0..10)
+        .map(|i| make_agent(&format!("project-{i:02}"), AgentStatus::Working))
+        .collect();
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
+    // Check the last row for "+2 more"
+    let area = *buf.area();
+    let last_y = area.bottom() - 1;
+    let mut row_text = String::new();
+    for x in area.left()..area.right() {
+        row_text.push_str(buf[(x, last_y)].symbol());
+    }
+    assert!(
+        row_text.contains("+2 more"),
+        "Status bar should contain '+2 more' when 10 agents provided, got: {row_text:?}"
+    );
+}
+
+#[test]
+fn test_floor_not_tinted_under_sprite() {
+    use office_minions::palette;
+
+    let agent = make_agent("floor-test", AgentStatus::Idle);
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    // Floor cells should still be FLOOR_LIGHT or FLOOR_DARK somewhere in the floor area
+    let area = *buf.area();
+    let mut floor_correct = 0usize;
+    for y in (area.top() + 3)..(area.bottom() - 1) {
+        for x in (area.left() + 2)..(area.right() - 2) {
+            let style = buf[(x, y)].style();
+            if style.bg == Some(palette::FLOOR_LIGHT) || style.bg == Some(palette::FLOOR_DARK) {
+                floor_correct += 1;
+            }
+        }
+    }
+    assert!(
+        floor_correct >= 10,
+        "Floor should have at least 10 cells with correct FLOOR_LIGHT/FLOOR_DARK colors even with agent present, found {floor_correct}"
+    );
 }
