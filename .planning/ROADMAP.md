@@ -49,8 +49,8 @@ Plans:
 **Plans:** 2/2 plans complete
 
 Plans:
-- [ ] 02-01-PLAN.md — Data model (AgentStatus/AgentState), palette extensions, 6 chibi persona sprites, and unit tests
-- [ ] 02-02-PLAN.md — Office furniture rendering, agent placement with tinting/labels, status bar, and visual approval
+- [x] 02-01-PLAN.md — Data model (AgentStatus/AgentState), palette extensions, 6 chibi persona sprites, and unit tests
+- [x] 02-02-PLAN.md — Office furniture rendering, agent placement with tinting/labels, status bar, and visual approval
 
 ### Phase 3: Animation and State Machine
 **Goal**: Agents come alive — activity-mapped sprite poses and speech bubbles respond to state transitions, validated against mock events before any file I/O is introduced
@@ -61,7 +61,11 @@ Plans:
   2. When an agent changes state, a speech bubble appears showing human-readable activity text (e.g., "writing code", "searching files")
   3. Speech bubbles disappear automatically after 3-4 seconds without user interaction
   4. State transitions are driven by an explicit FSM — agents move through Idle, Working, and Waiting states in response to events
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+- [ ] 03-01-PLAN.md — FSM data model (ToolActivity enum), pose sprite arrays (6 personas x 3 poses + blink variants), blink cycle
+- [ ] 03-02-PLAN.md — Speech bubble rendering, bubble timers, mock event system, phrase selection, and visual approval
 
 ### Phase 4: Live JSONL Integration
 **Goal**: The product becomes genuinely useful — real Claude Code agents discovered automatically, activity reflected live from JSONL transcript files, agents appear and disappear as sessions start and end
@@ -94,6 +98,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 |-------|----------------|--------|-----------|
 | 1. Scaffold and Event Loop | 2/2 | Complete | 2026-03-12 |
 | 2. Office Rendering and Static Agents | 2/2 | Complete   | 2026-03-12 |
-| 3. Animation and State Machine | 0/? | Not started | - |
+| 3. Animation and State Machine | 0/2 | Planned | - |
 | 4. Live JSONL Integration | 0/? | Not started | - |
 | 5. Polish and Distribution | 0/? | Not started | - |
