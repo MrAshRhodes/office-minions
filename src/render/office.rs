@@ -543,7 +543,7 @@ fn render_speech_bubble(
     // Above: tail is at sprite_y - 1, top border at sprite_y - 3, text at sprite_y - 2.
     // Below: tail is at sprite_y + SPRITE_HEIGHT, top border at sprite_y + SPRITE_HEIGHT + 1,
     //        text at sprite_y + SPRITE_HEIGHT + 2.
-    let above_y = sprite_y.saturating_sub(3); // top border row when rendering above
+    let above_y = sprite_y.saturating_sub(4); // top border row when rendering above (4 rows: border+text+border+tail)
     let render_above = above_y >= area.top().saturating_add(WALL_ROWS);
 
     let border_style = Style::default().fg(border_color).bg(palette::BG_DARK);
@@ -593,9 +593,25 @@ fn render_speech_bubble(
             }
         }
 
-        // Row 2: tail row — ▼ centered under the bubble, points down toward sprite
-        {
+        // Row 2: bottom border └──...──┘
+        for dx in 0..bubble_w {
+            let cx = bubble_x + dx;
             let cy = bubble_y + 2;
+            if in_bounds(cx, cy, area) {
+                let sym = if dx == 0 {
+                    "\u{2514}" // └
+                } else if dx == bubble_w - 1 {
+                    "\u{2518}" // ┘
+                } else {
+                    "\u{2500}" // ─
+                };
+                buf[(cx, cy)].set_symbol(sym).set_style(border_style);
+            }
+        }
+
+        // Row 3: tail row — ▼ centered under the bubble, points down toward sprite
+        {
+            let cy = bubble_y + 3;
             let tail_x = bubble_x + bubble_w / 2;
             if in_bounds(tail_x, cy, area) {
                 buf[(tail_x, cy)]
@@ -655,6 +671,22 @@ fn render_speech_bubble(
                 buf[(cx_right, text_y)]
                     .set_symbol("\u{2502}") // │
                     .set_style(border_style);
+            }
+        }
+
+        // Bottom border row └──...──┘
+        let bottom_y = text_y + 1;
+        for dx in 0..bubble_w {
+            let cx = bubble_x + dx;
+            if in_bounds(cx, bottom_y, area) {
+                let sym = if dx == 0 {
+                    "\u{2514}" // └
+                } else if dx == bubble_w - 1 {
+                    "\u{2518}" // ┘
+                } else {
+                    "\u{2500}" // ─
+                };
+                buf[(cx, bottom_y)].set_symbol(sym).set_style(border_style);
             }
         }
     }
