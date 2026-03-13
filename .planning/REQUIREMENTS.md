@@ -24,8 +24,8 @@
 
 ### Animation & Activity
 
-- [ ] **ANIM-01**: Agent state machine with Idle, Working, and Waiting states
-- [ ] **ANIM-02**: Activity-mapped sprite poses — distinct visual for typing, reading, thinking, idle, waiting
+- [x] **ANIM-01**: Agent state machine with Idle, Working, and Waiting states
+- [x] **ANIM-02**: Activity-mapped sprite poses — distinct visual for typing, reading, thinking, idle, waiting
 - [ ] **ANIM-03**: Speech bubbles appear on activity change showing current tool ("writing code", "searching files")
 - [ ] **ANIM-04**: Speech bubbles are transient — appear for 3-4 seconds then fade
 
@@ -88,8 +88,8 @@
 | AGENT-04 | Phase 2 | Complete |
 | AGENT-05 | Phase 4 | Pending |
 | AGENT-06 | Phase 2 | Complete |
-| ANIM-01 | Phase 3 | Pending |
-| ANIM-02 | Phase 3 | Pending |
+| ANIM-01 | Phase 3 | Complete |
+| ANIM-02 | Phase 3 | Complete |
 | ANIM-03 | Phase 3 | Pending |
 | ANIM-04 | Phase 3 | Pending |
 | TUI-01 | Phase 1 | Complete |

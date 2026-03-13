@@ -61,7 +61,7 @@ Plans:
   2. When an agent changes state, a speech bubble appears showing human-readable activity text (e.g., "writing code", "searching files")
   3. Speech bubbles disappear automatically after 3-4 seconds without user interaction
   4. State transitions are driven by an explicit FSM — agents move through Idle, Working, and Waiting states in response to events
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 
 Plans:
 - [ ] 03-01-PLAN.md — FSM data model (ToolActivity enum), pose sprite arrays (6 personas x 3 poses + blink variants), blink cycle
@@ -98,6 +98,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 |-------|----------------|--------|-----------|
 | 1. Scaffold and Event Loop | 2/2 | Complete | 2026-03-12 |
 | 2. Office Rendering and Static Agents | 2/2 | Complete   | 2026-03-12 |
-| 3. Animation and State Machine | 0/2 | Planned | - |
+| 3. Animation and State Machine | 1/2 | In Progress|  |
 | 4. Live JSONL Integration | 0/? | Not started | - |
 | 5. Polish and Distribution | 0/? | Not started | - |
