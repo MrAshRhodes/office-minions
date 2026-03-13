@@ -107,6 +107,8 @@ Recent decisions affecting current work:
 ### Pending Todos
 
 1. Redesign sprites with detailed colourful characters (area: ui)
+2. Animate sprites walking around office when working (area: ui)
+3. Filter agents to current project directory only (area: general)
 
 ### Blockers/Concerns
 
