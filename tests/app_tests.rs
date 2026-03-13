@@ -1,5 +1,5 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use office_minions::app::{select_phrase, App, AppConfig, AppState, AgentState, AgentStatus, CliArgs, ToolActivity, FRAME_RATE, SIM_TICK};
+use office_minions::app::{select_phrase, App, AppConfig, AppState, AgentState, AgentStatus, CliArgs, ToolActivity, FRAME_RATE, SIM_TICK, FADE_TICKS, FLASH_TICKS};
 use std::time::Duration;
 
 #[test]
@@ -699,5 +699,169 @@ fn test_bubble_reset_on_activity_change() {
     assert!(
         text != "old text",
         "bubble_text should change on activity transition"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5 Plan 03: Fade-in, fade-out, flash, and SplashFade tests (Task 1)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_new_agent_has_default_fade_fields() {
+    // New agent starts with fade_progress=0.0, fading_out=false, flash_ticks=0
+    let agent = AgentState::new("fade-test".to_string(), AgentStatus::Idle);
+    assert_eq!(agent.fade_progress, 0.0, "New agent fade_progress should be 0.0");
+    assert!(!agent.fading_out, "New agent fading_out should be false");
+    assert_eq!(agent.flash_ticks, 0, "New agent flash_ticks should be 0");
+}
+
+#[test]
+fn test_fade_in_progress_increments_each_tick() {
+    // After 1 tick, fade_progress should increase by 1/FADE_TICKS
+    let agent = AgentState::new("fade-in".to_string(), AgentStatus::Idle);
+    let mut app = make_office_app(vec![agent]);
+    let initial = app.agents[0].fade_progress;
+    app.tick();
+    let after = app.agents[0].fade_progress;
+    assert!(
+        after > initial,
+        "fade_progress should increase after one tick, initial={initial}, after={after}"
+    );
+    let expected = (1.0_f32 / FADE_TICKS).min(1.0);
+    assert!(
+        (after - expected).abs() < 0.001,
+        "Expected fade_progress ~{expected}, got {after}"
+    );
+}
+
+#[test]
+fn test_fade_in_reaches_1_after_fade_ticks() {
+    // After FADE_TICKS ticks, fade_progress should be exactly 1.0
+    let agent = AgentState::new("fade-full".to_string(), AgentStatus::Working);
+    let mut app = make_office_app(vec![agent]);
+    for _ in 0..(FADE_TICKS as usize) {
+        app.tick();
+    }
+    assert_eq!(
+        app.agents[0].fade_progress, 1.0,
+        "fade_progress should reach 1.0 after FADE_TICKS ticks"
+    );
+}
+
+#[test]
+fn test_fade_progress_does_not_exceed_1() {
+    // Ticking beyond FADE_TICKS should not push fade_progress above 1.0
+    let agent = AgentState::new("fade-cap".to_string(), AgentStatus::Idle);
+    let mut app = make_office_app(vec![agent]);
+    // Tick many more times than needed
+    for _ in 0..(FADE_TICKS as usize + 20) {
+        app.tick();
+    }
+    assert_eq!(
+        app.agents[0].fade_progress, 1.0,
+        "fade_progress must never exceed 1.0"
+    );
+}
+
+#[test]
+fn test_fading_out_decrements_fade_progress() {
+    // Agent with fading_out=true should have fade_progress decrease each tick
+    let mut agent = AgentState::new("fade-out".to_string(), AgentStatus::Idle);
+    agent.fade_progress = 1.0;
+    agent.fading_out = true;
+    let mut app = make_office_app(vec![agent]);
+    let initial = app.agents[0].fade_progress;
+    app.tick();
+    let after = app.agents[0].fade_progress;
+    assert!(
+        after < initial,
+        "fading_out agent: fade_progress should decrease, initial={initial}, after={after}"
+    );
+}
+
+#[test]
+fn test_fading_out_agent_removed_when_fully_faded() {
+    // Agent with fading_out=true and fade_progress=0.1 (nearly gone) should be removed
+    // after enough ticks to bring fade_progress to 0.0
+    let mut agent = AgentState::new("fade-remove".to_string(), AgentStatus::Idle);
+    // Give it a real jsonl_path so it's treated as a real JSONL-tracked agent (won't be demo)
+    agent.fading_out = true;
+    agent.fade_progress = 0.05; // Will hit 0 on the next tick (0.05 - 0.1 < 0)
+    let mut app = make_office_app(vec![agent]);
+    assert_eq!(app.agents.len(), 1, "Should have 1 agent before fading completes");
+    app.tick();
+    assert_eq!(
+        app.agents.len(), 0,
+        "Fully faded-out agent (fade_progress=0.0) should be removed"
+    );
+}
+
+#[test]
+fn test_flash_ticks_decrements_each_tick() {
+    // Agent with flash_ticks=3 should have 2 after one tick, then 1, then 0
+    let mut agent = AgentState::new("flash-test".to_string(), AgentStatus::Working);
+    agent.flash_ticks = FLASH_TICKS;
+    let mut app = make_office_app(vec![agent]);
+
+    app.tick();
+    assert_eq!(
+        app.agents[0].flash_ticks,
+        FLASH_TICKS - 1,
+        "flash_ticks should decrement from FLASH_TICKS to FLASH_TICKS-1 after one tick"
+    );
+    app.tick();
+    assert_eq!(
+        app.agents[0].flash_ticks,
+        FLASH_TICKS - 2,
+        "flash_ticks should continue decrementing"
+    );
+    // Tick until 0
+    while app.agents[0].flash_ticks > 0 {
+        app.tick();
+    }
+    assert_eq!(
+        app.agents[0].flash_ticks, 0,
+        "flash_ticks should reach 0"
+    );
+    // One more tick — should stay at 0, not underflow
+    app.tick();
+    assert_eq!(
+        app.agents[0].flash_ticks, 0,
+        "flash_ticks should remain 0 (no underflow)"
+    );
+}
+
+#[test]
+fn test_splash_fade_intermediate_state() {
+    // After SPLASH_DURATION, App should transition to SplashFade (not immediately to Office)
+    use std::time::Instant;
+    // Create an app with a started time just over SPLASH_DURATION in the past
+    let past = Instant::now() - Duration::from_millis(800); // > 750ms SPLASH_DURATION
+    let mut app = App::with_splash_start(past);
+    app.tick();
+    assert!(
+        matches!(app.state, AppState::SplashFade { .. }),
+        "App should transition to SplashFade after SPLASH_DURATION, got: {:?}",
+        app.state
+    );
+}
+
+#[test]
+fn test_splash_fade_transitions_to_office() {
+    // After SplashFade duration, App should transition to Office
+    use std::time::Instant;
+    // Start well past both SPLASH_DURATION (750ms) + SPLASH_FADE_DURATION (500ms)
+    let past = Instant::now() - Duration::from_millis(1400);
+    let mut app = App::with_splash_start(past);
+    // First tick: Splash → SplashFade
+    app.tick();
+    // Second tick (or more): SplashFade → Office
+    for _ in 0..20 {
+        app.tick();
+    }
+    assert!(
+        matches!(app.state, AppState::Office),
+        "App should reach Office state after SplashFade duration, got: {:?}",
+        app.state
     );
 }
