@@ -276,3 +276,111 @@ fn test_blink_offset_deterministic() {
     let second = AgentState::blink_offset_from_name("my-project");
     assert_eq!(first, second, "blink_offset_from_name must be deterministic");
 }
+
+// ---------------------------------------------------------------------------
+// Phase 3: Blink cycle tests (Task 2)
+// ---------------------------------------------------------------------------
+
+/// Create an App in Office state with a given list of agents.
+fn make_office_app(agents: Vec<AgentState>) -> App {
+    use std::time::Instant;
+    let mut app = App::with_splash_start(Instant::now() - Duration::from_millis(800));
+    // Force to Office state by ticking once
+    app.tick();
+    assert!(
+        matches!(app.state, AppState::Office),
+        "App should be in Office state for blink tests"
+    );
+    // Reset tick_counter to 0 and set agents
+    app.tick_counter = 0;
+    app.agents = agents;
+    app
+}
+
+#[test]
+fn test_blink_cycle_activates() {
+    // Agent with blink_offset=0: blinks when (tick_counter + 0) % 40 == 0
+    // At tick_counter=0 initially (before any tick), phase = 0 which is 0 % 40 == 0 → blink
+    // But we need to verify the cycle over 40 ticks
+    let mut agent = AgentState::new("test-blink".to_string(), AgentStatus::Idle);
+    // Force blink_offset to 0 for predictable test
+    agent.blink_offset = 0;
+
+    let mut app = make_office_app(vec![agent]);
+    // tick_counter starts at 0; first tick will check phase = 0+0 = 0 → blink=true, then counter becomes 1
+    let mut blink_count = 0usize;
+    for _ in 0..40 {
+        app.tick();
+        if app.agents[0].is_blinking {
+            blink_count += 1;
+        }
+    }
+    // Should blink exactly once in 40 ticks
+    assert_eq!(
+        blink_count, 1,
+        "Agent should blink exactly once in 40 ticks, blinked {blink_count} times"
+    );
+}
+
+#[test]
+fn test_blink_offset_staggers_agents() {
+    // Two agents with different offsets should blink at different times
+    let mut agent_a = AgentState::new("agent-alpha".to_string(), AgentStatus::Working);
+    let mut agent_b = AgentState::new("agent-beta".to_string(), AgentStatus::Working);
+    // Force different offsets that are guaranteed to differ
+    agent_a.blink_offset = 0;
+    agent_b.blink_offset = 20; // 20 apart, will never coincide in same 40-tick window
+
+    let mut app = make_office_app(vec![agent_a, agent_b]);
+
+    let mut blink_ticks_a: Vec<u8> = Vec::new();
+    let mut blink_ticks_b: Vec<u8> = Vec::new();
+
+    for _ in 0..80 {
+        app.tick();
+        let tc = app.tick_counter.wrapping_sub(1); // counter after this tick
+        if app.agents[0].is_blinking {
+            blink_ticks_a.push(tc);
+        }
+        if app.agents[1].is_blinking {
+            blink_ticks_b.push(tc);
+        }
+    }
+
+    // Agents with offsets 0 and 20 must never blink at the same tick
+    for &ta in &blink_ticks_a {
+        assert!(
+            !blink_ticks_b.contains(&ta),
+            "Agents with offset 0 and 20 should not blink at same tick {ta}"
+        );
+    }
+    assert!(
+        !blink_ticks_a.is_empty(),
+        "Agent A should blink at least once in 80 ticks"
+    );
+    assert!(
+        !blink_ticks_b.is_empty(),
+        "Agent B should blink at least once in 80 ticks"
+    );
+}
+
+#[test]
+fn test_blink_only_in_office_state() {
+    use std::time::Instant;
+    // Create App in Splash state
+    let mut app = App::with_splash_start(Instant::now() + Duration::from_millis(5000));
+    let mut agent = AgentState::new("splash-test".to_string(), AgentStatus::Idle);
+    agent.blink_offset = 0;
+    app.agents = vec![agent];
+
+    // Tick while still in Splash — blink logic should not run
+    app.tick();
+    assert!(
+        !app.agents[0].is_blinking,
+        "Agent should not blink during Splash state"
+    );
+    assert_eq!(
+        app.tick_counter, 0,
+        "tick_counter should stay 0 during Splash state"
+    );
+}
