@@ -23,6 +23,17 @@ impl Widget for &App {
 
         match &self.state {
             AppState::Splash { .. } => splash::render_splash(area, buf),
+            AppState::SplashFade { .. } => {
+                splash::render_splash(area, buf);
+                // Apply DIM to entire buffer for fade effect
+                for y in area.top()..area.bottom() {
+                    for x in area.left()..area.right() {
+                        let cell = &mut buf[(x, y)];
+                        let existing = cell.style();
+                        cell.set_style(existing.add_modifier(ratatui::style::Modifier::DIM));
+                    }
+                }
+            }
             AppState::Office => office::render_office(area, buf, &self.agents),
         }
     }

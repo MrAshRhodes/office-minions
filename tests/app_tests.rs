@@ -56,16 +56,17 @@ fn test_app_starts_in_splash_state() {
 }
 
 #[test]
-fn test_splash_transitions_to_office_after_750ms() {
+fn test_splash_transitions_to_splash_fade_after_750ms() {
     use std::time::Instant;
     // Create an app with a started time 800ms in the past
     let past = Instant::now() - Duration::from_millis(800);
     let mut app = App::with_splash_start(past);
-    // tick() should transition to Office
+    // tick() should transition to SplashFade (not directly to Office)
     app.tick();
     assert!(
-        matches!(app.state, AppState::Office),
-        "App should transition to Office after 750ms"
+        matches!(app.state, AppState::SplashFade { .. }),
+        "App should transition to SplashFade after 750ms, got: {:?}",
+        app.state
     );
 }
 
@@ -99,8 +100,8 @@ fn test_dual_tick_constants() {
 #[test]
 fn test_tick_cycle_splash_to_office() {
     use std::time::Instant;
-    // Test the full tick cycle: app starts in Splash, ticks multiple times,
-    // transitions to Office once 750ms have elapsed.
+    // Test the full tick cycle: app starts in Splash, ticks to SplashFade,
+    // then to Office once SPLASH_FADE_DURATION has elapsed.
     let past = Instant::now() - Duration::from_millis(760);
     let mut app = App::with_splash_start(past);
 
@@ -110,14 +111,15 @@ fn test_tick_cycle_splash_to_office() {
         "Should be in Splash before tick"
     );
 
-    // First tick transitions to Office
+    // First tick transitions to SplashFade (not directly to Office)
     app.tick();
     assert!(
-        matches!(app.state, AppState::Office),
-        "Should be in Office after tick with elapsed > 750ms"
+        matches!(app.state, AppState::SplashFade { .. }),
+        "Should be in SplashFade after first tick with elapsed > 750ms"
     );
 
-    // Subsequent ticks don't break anything
+    // Force state to Office to verify subsequent ticks don't break things
+    app.state = AppState::Office;
     app.tick();
     app.tick();
     assert!(
@@ -285,11 +287,13 @@ fn test_blink_offset_deterministic() {
 fn make_office_app(agents: Vec<AgentState>) -> App {
     use std::time::Instant;
     let mut app = App::with_splash_start(Instant::now() - Duration::from_millis(800));
-    // Force to Office state by ticking once
+    // Tick once to transition to SplashFade, then force to Office state
+    // (avoids waiting for SPLASH_FADE_DURATION in tests)
     app.tick();
+    app.state = AppState::Office;
     assert!(
         matches!(app.state, AppState::Office),
-        "App should be in Office state for blink tests"
+        "App should be in Office state for tests"
     );
     // Reset tick_counter to 0 and set agents
     app.tick_counter = 0;
@@ -848,20 +852,19 @@ fn test_splash_fade_intermediate_state() {
 
 #[test]
 fn test_splash_fade_transitions_to_office() {
-    // After SplashFade duration, App should transition to Office
+    // After SplashFade duration, App should transition to Office.
+    // We directly set state to SplashFade with a past timestamp to avoid
+    // relying on real elapsed time in a fast test loop.
     use std::time::Instant;
-    // Start well past both SPLASH_DURATION (750ms) + SPLASH_FADE_DURATION (500ms)
-    let past = Instant::now() - Duration::from_millis(1400);
-    let mut app = App::with_splash_start(past);
-    // First tick: Splash → SplashFade
+    let mut app = App::with_splash_start(Instant::now() + Duration::from_millis(5000));
+    // Manually set to SplashFade with a started time 600ms in the past (> 500ms fade duration)
+    app.state = AppState::SplashFade {
+        started: Instant::now() - Duration::from_millis(600),
+    };
     app.tick();
-    // Second tick (or more): SplashFade → Office
-    for _ in 0..20 {
-        app.tick();
-    }
     assert!(
         matches!(app.state, AppState::Office),
-        "App should reach Office state after SplashFade duration, got: {:?}",
+        "App should transition to Office after SplashFade duration, got: {:?}",
         app.state
     );
 }

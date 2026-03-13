@@ -22,10 +22,16 @@ const WAITING_PHRASES: &[&str] = &["anyone there?", "waiting...", "hello?"];
 pub const FRAME_RATE: Duration = Duration::from_millis(33);
 /// Simulation tick rate: 10Hz
 pub const SIM_TICK: Duration = Duration::from_millis(100);
-/// Splash screen display duration before transitioning to Office
+/// Splash screen display duration before transitioning to SplashFade
 const SPLASH_DURATION: Duration = Duration::from_millis(750);
+/// Duration for splash fade-out transition before Office state
+const SPLASH_FADE_DURATION: Duration = Duration::from_millis(500);
 /// Ticks a speech bubble remains visible (3.5 seconds at 10Hz)
 pub const BUBBLE_TICKS: u8 = 35;
+/// Ticks for fade-in/fade-out animation (~1 second at 10Hz)
+pub const FADE_TICKS: f32 = 10.0;
+/// Ticks for state-change flash effect (~0.3 seconds at 10Hz)
+pub const FLASH_TICKS: u8 = 3;
 
 /// Ticks until agent dims to Idle (~60 seconds at 10Hz = 600 ticks)
 pub const IDLE_TIMEOUT_TICKS: u32 = 600;
@@ -118,6 +124,8 @@ impl Default for AppConfig {
 pub enum AppState {
     /// Splash screen showing the "Office Minions" logo
     Splash { started: Instant },
+    /// Splash fading out before transitioning to Office
+    SplashFade { started: Instant },
     /// Main office view
     Office,
 }
@@ -203,6 +211,12 @@ pub struct AgentState {
     /// Mock event tick counter for debug demo agents.
     /// Unconditionally present (not #[cfg(debug_assertions)]) so --debug works in release builds.
     pub mock_tick: u16,
+    /// Fade progress: 0.0 = just spawned (invisible), 1.0 = fully visible
+    pub fade_progress: f32,
+    /// Whether this agent is fading out (session ended, counting down to removal)
+    pub fading_out: bool,
+    /// Ticks remaining for state-change flash effect (0 = no flash)
+    pub flash_ticks: u8,
 }
 
 impl AgentState {
@@ -232,6 +246,9 @@ impl AgentState {
             idle_ticks: 0,
             is_subagent: false,
             mock_tick: 0,
+            fade_progress: 0.0,
+            fading_out: false,
+            flash_ticks: 0,
         }
     }
 
@@ -270,6 +287,9 @@ impl AgentState {
             idle_ticks: 0,
             is_subagent: info.is_subagent,
             mock_tick: 0,
+            fade_progress: 0.0,
+            fading_out: false,
+            flash_ticks: 0,
         }
     }
 
@@ -485,6 +505,7 @@ impl App {
                     if activity != agent.activity {
                         agent.activity = activity;
                         agent.status = activity.to_status();
+                        agent.flash_ticks = FLASH_TICKS; // trigger visual flash on state change
                     }
                     agent.bubble_text = Some(bubble);
                     agent.bubble_ticks = BUBBLE_TICKS;
@@ -634,16 +655,27 @@ impl App {
 
     /// Advance simulation state by one tick.
     ///
-    /// 1. Transitions Splash -> Office after SPLASH_DURATION.
-    /// 2. During Office state:
+    /// 1. Transitions Splash -> SplashFade after SPLASH_DURATION.
+    /// 2. Transitions SplashFade -> Office after SPLASH_FADE_DURATION.
+    /// 3. During Office state:
     ///    a. Drains filesystem watcher events and calls handle_fs_event for each.
     ///    b. Increments idle_ticks for JSONL-tracked agents; dims to Idle at threshold.
-    ///    c. Removes agents silent for REMOVAL_TIMEOUT_TICKS.
+    ///    c. Marks agents silent for REMOVAL_TIMEOUT_TICKS as fading_out.
     ///    d. Advances blink cycle and bubble timers for all agents.
-    ///    e. If config.debug, advances mock events (runtime flag, works in release too).
+    ///    e. Advances fade-in/fade-out progress and flash timer for all agents.
+    ///    f. Removes agents that have fully faded out (fading_out && fade_progress == 0.0).
+    ///    g. If config.debug, advances mock events (runtime flag, works in release too).
     pub fn tick(&mut self) {
         if let AppState::Splash { started } = &self.state {
             if started.elapsed() >= SPLASH_DURATION {
+                self.state = AppState::SplashFade {
+                    started: std::time::Instant::now(),
+                };
+            }
+        }
+
+        if let AppState::SplashFade { started } = &self.state {
+            if started.elapsed() >= SPLASH_FADE_DURATION {
                 self.state = AppState::Office;
             }
         }
@@ -685,10 +717,16 @@ impl App {
                 }
             }
 
-            // Remove agents that have been silent for REMOVAL_TIMEOUT_TICKS
+            // Mark agents that have been silent for REMOVAL_TIMEOUT_TICKS as fading out.
             // Agents without jsonl_path are debug demo agents — never removed.
-            self.agents
-                .retain(|a| a.jsonl_path.is_none() || a.idle_ticks < REMOVAL_TIMEOUT_TICKS);
+            for agent in &mut self.agents {
+                if agent.jsonl_path.is_some()
+                    && agent.idle_ticks >= REMOVAL_TIMEOUT_TICKS
+                    && !agent.fading_out
+                {
+                    agent.fading_out = true;
+                }
+            }
 
             // Bubble timer countdown and blink cycle
             for agent in &mut self.agents {
@@ -704,6 +742,23 @@ impl App {
                 agent.is_blinking = blink_phase % 40 == 0;
             }
             self.tick_counter = self.tick_counter.wrapping_add(1);
+
+            // Fade animation and flash timer
+            for agent in &mut self.agents {
+                if !agent.fading_out && agent.fade_progress < 1.0 {
+                    agent.fade_progress = (agent.fade_progress + 1.0 / FADE_TICKS).min(1.0);
+                }
+                if agent.fading_out {
+                    agent.fade_progress = (agent.fade_progress - 1.0 / FADE_TICKS).max(0.0);
+                }
+                // Flash timer countdown
+                if agent.flash_ticks > 0 {
+                    agent.flash_ticks -= 1;
+                }
+            }
+            // Remove fully faded-out agents
+            self.agents
+                .retain(|a| !(a.fading_out && a.fade_progress <= 0.0));
 
             // Advance mock events — runtime flag (not compile-time), works in release builds
             if self.config.debug {

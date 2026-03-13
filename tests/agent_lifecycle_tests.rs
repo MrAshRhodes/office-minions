@@ -26,7 +26,9 @@ use office_minions::jsonl::SessionInfo;
 fn make_office_app(agents: Vec<AgentState>) -> App {
     let past = Instant::now() - Duration::from_millis(800);
     let mut app = App::with_splash_start(past);
-    app.tick(); // transition to Office
+    app.tick(); // transition to SplashFade
+    // Force directly to Office state (avoids waiting for SPLASH_FADE_DURATION in tests)
+    app.state = AppState::Office;
     assert!(matches!(app.state, AppState::Office));
     app.tick_counter = 0;
     app.agents = agents;
