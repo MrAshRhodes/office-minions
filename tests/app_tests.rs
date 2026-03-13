@@ -1,5 +1,5 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use office_minions::app::{App, AppState, AgentState, AgentStatus, FRAME_RATE, SIM_TICK};
+use office_minions::app::{App, AppState, AgentState, AgentStatus, ToolActivity, FRAME_RATE, SIM_TICK};
 use std::time::Duration;
 
 #[test]
@@ -185,21 +185,13 @@ fn test_persona_coverage() {
 
 #[test]
 fn test_label_short_unchanged() {
-    let agent = AgentState {
-        project_name: "short".to_string(),
-        status: AgentStatus::Idle,
-        persona: 0,
-    };
+    let agent = AgentState::new("short".to_string(), AgentStatus::Idle);
     assert_eq!(agent.label(), "short");
 }
 
 #[test]
 fn test_label_truncation() {
-    let agent = AgentState {
-        project_name: "vibe-agent-office".to_string(),
-        status: AgentStatus::Idle,
-        persona: 0,
-    };
+    let agent = AgentState::new("vibe-agent-office".to_string(), AgentStatus::Idle);
     let label = agent.label();
     assert_eq!(
         label.len(),
@@ -211,11 +203,76 @@ fn test_label_truncation() {
 #[test]
 fn test_label_utf8_safe() {
     // "cafe\u{0301}shop" — the combining accent makes byte length > char length
-    let agent = AgentState {
-        project_name: "cafe\u{0301}shop".to_string(),
-        status: AgentStatus::Idle,
-        persona: 0,
-    };
+    let agent = AgentState::new("cafe\u{0301}shop".to_string(), AgentStatus::Idle);
     // Should not panic
     let _label = agent.label();
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: FSM / ToolActivity tests
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_activity_to_status() {
+    assert_eq!(ToolActivity::Idle.to_status(), AgentStatus::Idle, "Idle->Idle");
+    assert_eq!(ToolActivity::Coding.to_status(), AgentStatus::Working, "Coding->Working");
+    assert_eq!(ToolActivity::Reading.to_status(), AgentStatus::Working, "Reading->Working");
+    assert_eq!(ToolActivity::Running.to_status(), AgentStatus::Working, "Running->Working");
+    assert_eq!(ToolActivity::Waiting.to_status(), AgentStatus::Waiting, "Waiting->Waiting");
+}
+
+#[test]
+fn test_pose_index_range() {
+    let activities = [
+        ToolActivity::Idle,
+        ToolActivity::Coding,
+        ToolActivity::Reading,
+        ToolActivity::Running,
+        ToolActivity::Waiting,
+    ];
+    for activity in &activities {
+        let idx = activity.pose_index();
+        assert!(
+            idx < 3,
+            "pose_index() for {activity:?} = {idx}, expected 0..3"
+        );
+    }
+}
+
+#[test]
+fn test_fsm_status_sync() {
+    // When activity changes, status should sync
+    let mut agent = AgentState::new("test-proj".to_string(), AgentStatus::Idle);
+    assert_eq!(agent.activity, ToolActivity::Idle);
+    assert_eq!(agent.status, AgentStatus::Idle);
+
+    agent.activity = ToolActivity::Coding;
+    agent.status = agent.activity.to_status();
+    assert_eq!(agent.status, AgentStatus::Working, "Coding activity should sync to Working status");
+
+    agent.activity = ToolActivity::Waiting;
+    agent.status = agent.activity.to_status();
+    assert_eq!(agent.status, AgentStatus::Waiting, "Waiting activity should sync to Waiting status");
+}
+
+#[test]
+fn test_blink_offset_range() {
+    let names = [
+        "project-a", "alpha", "beta-long-name", "z", "workspace-123",
+        "vibe-agent", "office-minions", "rust-tui", "my-project", "test",
+    ];
+    for name in &names {
+        let offset = AgentState::blink_offset_from_name(name);
+        assert!(
+            offset < 40,
+            "blink_offset_from_name({name:?}) = {offset}, expected 0..40"
+        );
+    }
+}
+
+#[test]
+fn test_blink_offset_deterministic() {
+    let first = AgentState::blink_offset_from_name("my-project");
+    let second = AgentState::blink_offset_from_name("my-project");
+    assert_eq!(first, second, "blink_offset_from_name must be deterministic");
 }

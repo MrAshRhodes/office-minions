@@ -153,6 +153,7 @@ fn test_widget_large_area_office_state_shows_office() {
         state: AppState::Office,
         should_quit: false,
         agents: vec![],
+        tick_counter: 0,
     };
     let widget: &App = &app;
     widget.render(*buf.area(), &mut buf);
@@ -178,20 +179,28 @@ fn test_widget_large_area_splash_state_does_not_show_too_small() {
 }
 
 // ---------------------------------------------------------------------------
-// Sprite / persona tests (Phase 2)
+// Sprite / pose tests (Phase 3 — replaces PERSONAS with POSES)
 // ---------------------------------------------------------------------------
 
 #[test]
-fn test_persona_count() {
-    use office_minions::render::sprites::PERSONAS;
-    assert_eq!(PERSONAS.len(), 6, "Must have exactly 6 persona sprites");
+fn test_pose_count() {
+    use office_minions::render::sprites::POSES;
+    assert_eq!(POSES.len(), 6, "Must have exactly 6 persona pose sets");
+    assert_eq!(POSES[0].len(), 3, "Each persona must have exactly 3 poses");
+}
+
+#[test]
+fn test_blink_pose_count() {
+    use office_minions::render::sprites::BLINK_POSES;
+    assert_eq!(BLINK_POSES.len(), 6, "Must have exactly 6 persona blink pose sets");
+    assert_eq!(BLINK_POSES[0].len(), 3, "Each persona must have exactly 3 blink poses");
 }
 
 #[test]
 fn test_sprite_5x5_coverage() {
-    use office_minions::render::sprites::{render_sprite, PERSONAS};
+    use office_minions::render::sprites::{render_sprite, POSES};
     let mut buf = make_buf(10, 10);
-    render_sprite(&PERSONAS[0], 0, 0, &mut buf);
+    render_sprite(&POSES[0][0], 0, 0, &mut buf);
     // Count non-space symbols in the 5x5 region
     let mut non_space = 0usize;
     for y in 0..5u16 {
@@ -203,7 +212,7 @@ fn test_sprite_5x5_coverage() {
     }
     assert!(
         non_space >= 5,
-        "Sprite 0 should have at least 5 non-space symbols in 5x5 area, got {non_space}"
+        "Sprite 0/0 should have at least 5 non-space symbols in 5x5 area, got {non_space}"
     );
 }
 
@@ -262,17 +271,77 @@ fn test_status_tint_error() {
 }
 
 #[test]
-fn test_personas_visually_distinct() {
-    use office_minions::render::sprites::PERSONAS;
+fn test_poses_distinct() {
+    use office_minions::render::sprites::POSES;
+    // For each persona, each pose pair must differ in at least 2 cells
+    for persona in 0..6 {
+        for pose_a in 0..3 {
+            for pose_b in (pose_a + 1)..3 {
+                let mut diff_count = 0usize;
+                for row in 0..5 {
+                    for col in 0..5 {
+                        let (sym_a, fg_a, _) = POSES[persona][pose_a][row][col];
+                        let (sym_b, fg_b, _) = POSES[persona][pose_b][row][col];
+                        if sym_a != sym_b || fg_a != fg_b {
+                            diff_count += 1;
+                        }
+                    }
+                }
+                assert!(
+                    diff_count >= 2,
+                    "Persona {persona} poses {pose_a} and {pose_b} must differ in at least 2 cells, got {diff_count}"
+                );
+            }
+        }
+    }
+}
 
-    // For each pair of personas, count cells that differ
+#[test]
+fn test_blink_pose_differs() {
+    use office_minions::render::sprites::{BLINK_POSES, POSES};
+    // Blink poses should differ from base poses in eye cells (row 1, col 1 and/or col 3)
+    for persona in 0..6 {
+        for pose in 0..3 {
+            let base_eye_l = POSES[persona][pose][1][1];
+            let blink_eye_l = BLINK_POSES[persona][pose][1][1];
+            let base_eye_r = POSES[persona][pose][1][3];
+            let blink_eye_r = BLINK_POSES[persona][pose][1][3];
+            let left_differs = base_eye_l.0 != blink_eye_l.0;
+            let right_differs = base_eye_r.0 != blink_eye_r.0;
+            assert!(
+                left_differs || right_differs,
+                "Persona {persona} pose {pose}: blink pose must differ from base in eye cells (row 1, col 1 or col 3)"
+            );
+        }
+    }
+}
+
+#[test]
+fn test_pose_sprite_helper() {
+    use office_minions::render::sprites::{pose_sprite, BLINK_POSES, POSES};
+    // Non-blinking returns same content as POSES
+    let sprite = pose_sprite(0, 0, false);
+    assert_eq!(sprite, &POSES[0][0], "Non-blinking pose_sprite should return POSES[0][0]");
+    // Blinking returns same content as BLINK_POSES
+    let blink_sprite = pose_sprite(0, 0, true);
+    assert_eq!(blink_sprite, &BLINK_POSES[0][0], "Blinking pose_sprite should return BLINK_POSES[0][0]");
+    // Out-of-bounds clamping
+    let clamped = pose_sprite(10, 10, false);
+    assert_eq!(clamped, &POSES[5][2], "Out-of-bounds pose_sprite should clamp to max indices");
+}
+
+#[test]
+fn test_personas_visually_distinct() {
+    use office_minions::render::sprites::POSES;
+
+    // For each pair of personas (using idle pose 0), count cells that differ
     for i in 0..6 {
         for j in (i + 1)..6 {
             let mut diff_count = 0usize;
             for row in 0..5 {
                 for col in 0..5 {
-                    let (sym_i, fg_i, _bg_i) = PERSONAS[i][row][col];
-                    let (sym_j, fg_j, _bg_j) = PERSONAS[j][row][col];
+                    let (sym_i, fg_i, _bg_i) = POSES[i][0][row][col];
+                    let (sym_j, fg_j, _bg_j) = POSES[j][0][row][col];
                     if sym_i != sym_j || fg_i != fg_j {
                         diff_count += 1;
                     }
@@ -292,12 +361,7 @@ fn test_personas_visually_distinct() {
 
 // Helper: create an AgentState for tests
 fn make_agent(name: &str, status: AgentStatus) -> AgentState {
-    let persona = AgentState::persona_from_name(name);
-    AgentState {
-        project_name: name.to_string(),
-        status,
-        persona,
-    }
+    AgentState::new(name.to_string(), status)
 }
 
 #[test]

@@ -459,8 +459,14 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
         let sprite_y = slot.sprite_y;
         let label_y = slot.label_y;
 
-        // Render the sprite
-        sprites::render_sprite(&sprites::PERSONAS[agent.persona], sprite_x, sprite_y, buf);
+        // Render the pose-indexed sprite (selects pose based on activity and blink state)
+        let pose = agent.activity.pose_index();
+        sprites::render_sprite(
+            sprites::pose_sprite(agent.persona, pose, agent.is_blinking),
+            sprite_x,
+            sprite_y,
+            buf,
+        );
 
         // Apply status tint over the sprite
         sprites::apply_status_tint(sprite_x, sprite_y, buf, &agent.status);

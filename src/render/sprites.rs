@@ -7,6 +7,9 @@
 ///   FULL  (U+2588 █) — filled solid block
 ///   UPPER (U+2580 ▀) — upper-half block
 ///   LOWER (U+2584 ▄) — lower-half block
+///
+/// Phase 3: PERSONAS replaced by POSES[6][3] (6 personas × 3 poses: Idle/Working/Waiting)
+/// plus BLINK_POSES[6][3] variants with closed eyes.
 use ratatui::{
     buffer::Buffer,
     style::{Color, Modifier, Style},
@@ -72,21 +75,67 @@ const HAT_BLUE: Color = Color::Rgb(0x20, 0x40, 0xA0);
 const HEADPHONE: Color = Color::Rgb(0x20, 0x20, 0x80);
 const TIE_RED: Color = Color::Rgb(0xCC, 0x20, 0x20);
 
-// Eye color (focused working pose — middle dot ·)
-const EYE: &str = "\u{00B7}"; // · middle dot (Phase 3 will swap by status)
-
 // ---------------------------------------------------------------------------
-// Persona sprites (6 distinct chibi characters)
-// Layout: col 0-4 left→right, row 0-4 top→bottom
-//   Row 0: hair / hat top
-//   Row 1: head with eyes
-//   Row 2: head bottom / chin
-//   Row 3: body / shirt top
-//   Row 4: body / shirt bottom
+// Per-state eye string constants
 // ---------------------------------------------------------------------------
 
-/// Persona 0 — "Spectacles" — dark hair, glasses, blue shirt
-const PERSONA_0: Sprite = [
+/// Idle: sleepy half-closed eyes
+const EYE_IDLE: &str = "-";
+/// Working: focused dot eyes (same as legacy EYE)
+const EYE_WORKING: &str = "\u{00B7}"; // · middle dot
+/// Waiting: wide-open eyes
+const EYE_WAITING: &str = "o";
+/// Blink: fully closed (horizontal line)
+const EYE_BLINK: &str = "\u{2500}"; // ─ horizontal line
+
+// ---------------------------------------------------------------------------
+// Persona 0 — "Spectacles" — dark hair, glasses, blue shirt
+// ---------------------------------------------------------------------------
+
+const PERSONA_0_IDLE: Sprite = [
+    // row 0: hair (identical across all poses)
+    [
+        EMPTY,
+        (FULL, HAIR_BLACK, RESET),
+        (FULL, HAIR_BLACK, RESET),
+        (FULL, HAIR_BLACK, RESET),
+        EMPTY,
+    ],
+    // row 1: eyes + glasses — IDLE: sleepy eyes
+    [
+        (FULL, SKIN_A, RESET),
+        (EYE_IDLE, GLASSES, SKIN_A),
+        (FULL, SKIN_A, RESET),
+        (EYE_IDLE, GLASSES, SKIN_A),
+        (FULL, SKIN_A, RESET),
+    ],
+    // row 2: chin (identical across all poses)
+    [
+        EMPTY,
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        EMPTY,
+    ],
+    // row 3: shoulders — Idle: relaxed
+    [
+        (UPPER, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        (UPPER, SHIRT_BLUE, RESET),
+    ],
+    // row 4: body
+    [
+        EMPTY,
+        (FULL, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        EMPTY,
+    ],
+];
+
+const PERSONA_0_WORKING: Sprite = [
     // row 0: hair
     [
         EMPTY,
@@ -95,12 +144,12 @@ const PERSONA_0: Sprite = [
         (FULL, HAIR_BLACK, RESET),
         EMPTY,
     ],
-    // row 1: eyes + glasses
+    // row 1: eyes — WORKING: focused dot eyes
     [
         (FULL, SKIN_A, RESET),
-        (EYE, GLASSES, SKIN_A),
+        (EYE_WORKING, GLASSES, SKIN_A),
         (FULL, SKIN_A, RESET),
-        (EYE, GLASSES, SKIN_A),
+        (EYE_WORKING, GLASSES, SKIN_A),
         (FULL, SKIN_A, RESET),
     ],
     // row 2: chin
@@ -111,9 +160,52 @@ const PERSONA_0: Sprite = [
         (FULL, SKIN_A, RESET),
         EMPTY,
     ],
-    // row 3: shoulders
+    // row 3: shoulders — Working: arms forward (full blocks at edges)
     [
-        (UPPER, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+    ],
+    // row 4: body
+    [
+        EMPTY,
+        (FULL, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        (FULL, SHIRT_BLUE, RESET),
+        EMPTY,
+    ],
+];
+
+const PERSONA_0_WAITING: Sprite = [
+    // row 0: hair
+    [
+        EMPTY,
+        (FULL, HAIR_BLACK, RESET),
+        (FULL, HAIR_BLACK, RESET),
+        (FULL, HAIR_BLACK, RESET),
+        EMPTY,
+    ],
+    // row 1: eyes — WAITING: wide-open
+    [
+        (FULL, SKIN_A, RESET),
+        (EYE_WAITING, GLASSES, SKIN_A),
+        (FULL, SKIN_A, RESET),
+        (EYE_WAITING, GLASSES, SKIN_A),
+        (FULL, SKIN_A, RESET),
+    ],
+    // row 2: chin
+    [
+        EMPTY,
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        EMPTY,
+    ],
+    // row 3: shoulders — Waiting: one arm down (asymmetric)
+    [
+        EMPTY,
         (FULL, SHIRT_BLUE, RESET),
         (FULL, SHIRT_BLUE, RESET),
         (FULL, SHIRT_BLUE, RESET),
@@ -129,8 +221,11 @@ const PERSONA_0: Sprite = [
     ],
 ];
 
-/// Persona 1 — "Red Cap" — brown hair under a red cap, red shirt
-const PERSONA_1: Sprite = [
+// ---------------------------------------------------------------------------
+// Persona 1 — "Red Cap" — brown hair under a red cap, red shirt
+// ---------------------------------------------------------------------------
+
+const PERSONA_1_IDLE: Sprite = [
     // row 0: red cap
     [
         (UPPER, HAT_RED, RESET),
@@ -139,12 +234,12 @@ const PERSONA_1: Sprite = [
         (FULL, HAT_RED, RESET),
         (UPPER, HAT_RED, RESET),
     ],
-    // row 1: eyes
+    // row 1: eyes — IDLE: sleepy
     [
         (FULL, SKIN_B, RESET),
-        (EYE, HAIR_BROWN, SKIN_B),
+        (EYE_IDLE, HAIR_BROWN, SKIN_B),
         (FULL, SKIN_B, RESET),
-        (EYE, HAIR_BROWN, SKIN_B),
+        (EYE_IDLE, HAIR_BROWN, SKIN_B),
         (FULL, SKIN_B, RESET),
     ],
     // row 2: chin
@@ -173,8 +268,97 @@ const PERSONA_1: Sprite = [
     ],
 ];
 
-/// Persona 2 — "Blonde Professional" — blonde hair, tie, green shirt
-const PERSONA_2: Sprite = [
+const PERSONA_1_WORKING: Sprite = [
+    // row 0: red cap
+    [
+        (UPPER, HAT_RED, RESET),
+        (FULL, HAT_RED, RESET),
+        (FULL, HAT_RED, RESET),
+        (FULL, HAT_RED, RESET),
+        (UPPER, HAT_RED, RESET),
+    ],
+    // row 1: eyes — WORKING: focused
+    [
+        (FULL, SKIN_B, RESET),
+        (EYE_WORKING, HAIR_BROWN, SKIN_B),
+        (FULL, SKIN_B, RESET),
+        (EYE_WORKING, HAIR_BROWN, SKIN_B),
+        (FULL, SKIN_B, RESET),
+    ],
+    // row 2: chin
+    [
+        EMPTY,
+        (FULL, SKIN_B, RESET),
+        (FULL, SKIN_B, RESET),
+        (FULL, SKIN_B, RESET),
+        EMPTY,
+    ],
+    // row 3: shoulders — arms forward
+    [
+        (FULL, SHIRT_RED, RESET),
+        (FULL, SHIRT_RED, RESET),
+        (FULL, SHIRT_RED, RESET),
+        (FULL, SHIRT_RED, RESET),
+        (FULL, SHIRT_RED, RESET),
+    ],
+    // row 4: body
+    [
+        EMPTY,
+        (FULL, SHIRT_RED, RESET),
+        (FULL, SHIRT_RED, RESET),
+        (FULL, SHIRT_RED, RESET),
+        EMPTY,
+    ],
+];
+
+const PERSONA_1_WAITING: Sprite = [
+    // row 0: red cap
+    [
+        (UPPER, HAT_RED, RESET),
+        (FULL, HAT_RED, RESET),
+        (FULL, HAT_RED, RESET),
+        (FULL, HAT_RED, RESET),
+        (UPPER, HAT_RED, RESET),
+    ],
+    // row 1: eyes — WAITING: wide-open
+    [
+        (FULL, SKIN_B, RESET),
+        (EYE_WAITING, HAIR_BROWN, SKIN_B),
+        (FULL, SKIN_B, RESET),
+        (EYE_WAITING, HAIR_BROWN, SKIN_B),
+        (FULL, SKIN_B, RESET),
+    ],
+    // row 2: chin
+    [
+        EMPTY,
+        (FULL, SKIN_B, RESET),
+        (FULL, SKIN_B, RESET),
+        (FULL, SKIN_B, RESET),
+        EMPTY,
+    ],
+    // row 3: shoulders — one arm down
+    [
+        EMPTY,
+        (FULL, SHIRT_RED, RESET),
+        (FULL, SHIRT_RED, RESET),
+        (FULL, SHIRT_RED, RESET),
+        (UPPER, SHIRT_RED, RESET),
+    ],
+    // row 4: body
+    [
+        EMPTY,
+        (FULL, SHIRT_RED, RESET),
+        (FULL, SHIRT_RED, RESET),
+        (FULL, SHIRT_RED, RESET),
+        EMPTY,
+    ],
+];
+
+// ---------------------------------------------------------------------------
+// Persona 2 — "Blonde Professional" — blonde hair, tie, green shirt
+// ---------------------------------------------------------------------------
+
+const PERSONA_2_IDLE: Sprite = [
     // row 0: blonde hair
     [
         EMPTY,
@@ -183,12 +367,12 @@ const PERSONA_2: Sprite = [
         (FULL, HAIR_BLONDE, RESET),
         EMPTY,
     ],
-    // row 1: eyes
+    // row 1: eyes — IDLE: sleepy
     [
         (FULL, SKIN_A, RESET),
-        (EYE, HAIR_BROWN, SKIN_A),
+        (EYE_IDLE, HAIR_BROWN, SKIN_A),
         (FULL, SKIN_A, RESET),
-        (EYE, HAIR_BROWN, SKIN_A),
+        (EYE_IDLE, HAIR_BROWN, SKIN_A),
         (FULL, SKIN_A, RESET),
     ],
     // row 2: chin
@@ -217,8 +401,97 @@ const PERSONA_2: Sprite = [
     ],
 ];
 
-/// Persona 3 — "Headphones" — cyan hair, headphones, purple shirt
-const PERSONA_3: Sprite = [
+const PERSONA_2_WORKING: Sprite = [
+    // row 0: blonde hair
+    [
+        EMPTY,
+        (FULL, HAIR_BLONDE, RESET),
+        (FULL, HAIR_BLONDE, RESET),
+        (FULL, HAIR_BLONDE, RESET),
+        EMPTY,
+    ],
+    // row 1: eyes — WORKING: focused
+    [
+        (FULL, SKIN_A, RESET),
+        (EYE_WORKING, HAIR_BROWN, SKIN_A),
+        (FULL, SKIN_A, RESET),
+        (EYE_WORKING, HAIR_BROWN, SKIN_A),
+        (FULL, SKIN_A, RESET),
+    ],
+    // row 2: chin
+    [
+        EMPTY,
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        EMPTY,
+    ],
+    // row 3: shoulders + tie — arms forward
+    [
+        (FULL, SHIRT_GREEN, RESET),
+        (FULL, SHIRT_GREEN, RESET),
+        (FULL, TIE_RED, RESET),
+        (FULL, SHIRT_GREEN, RESET),
+        (FULL, SHIRT_GREEN, RESET),
+    ],
+    // row 4: body + tie
+    [
+        EMPTY,
+        (FULL, SHIRT_GREEN, RESET),
+        (LOWER, TIE_RED, SHIRT_GREEN),
+        (FULL, SHIRT_GREEN, RESET),
+        EMPTY,
+    ],
+];
+
+const PERSONA_2_WAITING: Sprite = [
+    // row 0: blonde hair
+    [
+        EMPTY,
+        (FULL, HAIR_BLONDE, RESET),
+        (FULL, HAIR_BLONDE, RESET),
+        (FULL, HAIR_BLONDE, RESET),
+        EMPTY,
+    ],
+    // row 1: eyes — WAITING: wide-open
+    [
+        (FULL, SKIN_A, RESET),
+        (EYE_WAITING, HAIR_BROWN, SKIN_A),
+        (FULL, SKIN_A, RESET),
+        (EYE_WAITING, HAIR_BROWN, SKIN_A),
+        (FULL, SKIN_A, RESET),
+    ],
+    // row 2: chin
+    [
+        EMPTY,
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        EMPTY,
+    ],
+    // row 3: shoulders + tie — one arm down
+    [
+        EMPTY,
+        (FULL, SHIRT_GREEN, RESET),
+        (FULL, TIE_RED, RESET),
+        (FULL, SHIRT_GREEN, RESET),
+        (UPPER, SHIRT_GREEN, RESET),
+    ],
+    // row 4: body + tie
+    [
+        EMPTY,
+        (FULL, SHIRT_GREEN, RESET),
+        (LOWER, TIE_RED, SHIRT_GREEN),
+        (FULL, SHIRT_GREEN, RESET),
+        EMPTY,
+    ],
+];
+
+// ---------------------------------------------------------------------------
+// Persona 3 — "Headphones" — cyan hair, headphones, purple shirt
+// ---------------------------------------------------------------------------
+
+const PERSONA_3_IDLE: Sprite = [
     // row 0: headphones over cyan hair
     [
         (FULL, HEADPHONE, RESET),
@@ -227,12 +500,12 @@ const PERSONA_3: Sprite = [
         (UPPER, HAIR_CYAN, HEADPHONE),
         (FULL, HEADPHONE, RESET),
     ],
-    // row 1: eyes
+    // row 1: eyes — IDLE: sleepy
     [
         (FULL, SKIN_B, RESET),
-        (EYE, HAIR_BLACK, SKIN_B),
+        (EYE_IDLE, HAIR_BLACK, SKIN_B),
         (FULL, SKIN_B, RESET),
-        (EYE, HAIR_BLACK, SKIN_B),
+        (EYE_IDLE, HAIR_BLACK, SKIN_B),
         (FULL, SKIN_B, RESET),
     ],
     // row 2: chin
@@ -261,8 +534,97 @@ const PERSONA_3: Sprite = [
     ],
 ];
 
-/// Persona 4 — "Redhead" — red hair, warm brown skin, orange shirt
-const PERSONA_4: Sprite = [
+const PERSONA_3_WORKING: Sprite = [
+    // row 0: headphones over cyan hair
+    [
+        (FULL, HEADPHONE, RESET),
+        (UPPER, HAIR_CYAN, HEADPHONE),
+        (FULL, HAIR_CYAN, RESET),
+        (UPPER, HAIR_CYAN, HEADPHONE),
+        (FULL, HEADPHONE, RESET),
+    ],
+    // row 1: eyes — WORKING: focused
+    [
+        (FULL, SKIN_B, RESET),
+        (EYE_WORKING, HAIR_BLACK, SKIN_B),
+        (FULL, SKIN_B, RESET),
+        (EYE_WORKING, HAIR_BLACK, SKIN_B),
+        (FULL, SKIN_B, RESET),
+    ],
+    // row 2: chin
+    [
+        EMPTY,
+        (FULL, SKIN_B, RESET),
+        (FULL, SKIN_B, RESET),
+        (FULL, SKIN_B, RESET),
+        EMPTY,
+    ],
+    // row 3: shoulders — arms forward
+    [
+        (FULL, SHIRT_PURPLE, RESET),
+        (FULL, SHIRT_PURPLE, RESET),
+        (FULL, SHIRT_PURPLE, RESET),
+        (FULL, SHIRT_PURPLE, RESET),
+        (FULL, SHIRT_PURPLE, RESET),
+    ],
+    // row 4: body
+    [
+        EMPTY,
+        (FULL, SHIRT_PURPLE, RESET),
+        (FULL, SHIRT_PURPLE, RESET),
+        (FULL, SHIRT_PURPLE, RESET),
+        EMPTY,
+    ],
+];
+
+const PERSONA_3_WAITING: Sprite = [
+    // row 0: headphones over cyan hair
+    [
+        (FULL, HEADPHONE, RESET),
+        (UPPER, HAIR_CYAN, HEADPHONE),
+        (FULL, HAIR_CYAN, RESET),
+        (UPPER, HAIR_CYAN, HEADPHONE),
+        (FULL, HEADPHONE, RESET),
+    ],
+    // row 1: eyes — WAITING: wide-open
+    [
+        (FULL, SKIN_B, RESET),
+        (EYE_WAITING, HAIR_BLACK, SKIN_B),
+        (FULL, SKIN_B, RESET),
+        (EYE_WAITING, HAIR_BLACK, SKIN_B),
+        (FULL, SKIN_B, RESET),
+    ],
+    // row 2: chin
+    [
+        EMPTY,
+        (FULL, SKIN_B, RESET),
+        (FULL, SKIN_B, RESET),
+        (FULL, SKIN_B, RESET),
+        EMPTY,
+    ],
+    // row 3: shoulders — one arm down
+    [
+        EMPTY,
+        (FULL, SHIRT_PURPLE, RESET),
+        (FULL, SHIRT_PURPLE, RESET),
+        (FULL, SHIRT_PURPLE, RESET),
+        (UPPER, SHIRT_PURPLE, RESET),
+    ],
+    // row 4: body
+    [
+        EMPTY,
+        (FULL, SHIRT_PURPLE, RESET),
+        (FULL, SHIRT_PURPLE, RESET),
+        (FULL, SHIRT_PURPLE, RESET),
+        EMPTY,
+    ],
+];
+
+// ---------------------------------------------------------------------------
+// Persona 4 — "Redhead" — red hair, warm brown skin, orange shirt
+// ---------------------------------------------------------------------------
+
+const PERSONA_4_IDLE: Sprite = [
     // row 0: red hair
     [
         (LOWER, HAIR_RED, RESET),
@@ -271,12 +633,12 @@ const PERSONA_4: Sprite = [
         (FULL, HAIR_RED, RESET),
         (LOWER, HAIR_RED, RESET),
     ],
-    // row 1: eyes
+    // row 1: eyes — IDLE: sleepy
     [
         (FULL, SKIN_C, RESET),
-        (EYE, HAIR_BLACK, SKIN_C),
+        (EYE_IDLE, HAIR_BLACK, SKIN_C),
         (FULL, SKIN_C, RESET),
-        (EYE, HAIR_BLACK, SKIN_C),
+        (EYE_IDLE, HAIR_BLACK, SKIN_C),
         (FULL, SKIN_C, RESET),
     ],
     // row 2: chin
@@ -305,8 +667,97 @@ const PERSONA_4: Sprite = [
     ],
 ];
 
-/// Persona 5 — "Purple Hair" — purple hair, blue hat, teal shirt
-const PERSONA_5: Sprite = [
+const PERSONA_4_WORKING: Sprite = [
+    // row 0: red hair
+    [
+        (LOWER, HAIR_RED, RESET),
+        (FULL, HAIR_RED, RESET),
+        (FULL, HAIR_RED, RESET),
+        (FULL, HAIR_RED, RESET),
+        (LOWER, HAIR_RED, RESET),
+    ],
+    // row 1: eyes — WORKING: focused
+    [
+        (FULL, SKIN_C, RESET),
+        (EYE_WORKING, HAIR_BLACK, SKIN_C),
+        (FULL, SKIN_C, RESET),
+        (EYE_WORKING, HAIR_BLACK, SKIN_C),
+        (FULL, SKIN_C, RESET),
+    ],
+    // row 2: chin
+    [
+        EMPTY,
+        (FULL, SKIN_C, RESET),
+        (FULL, SKIN_C, RESET),
+        (FULL, SKIN_C, RESET),
+        EMPTY,
+    ],
+    // row 3: shoulders — arms forward
+    [
+        (FULL, SHIRT_ORANGE, RESET),
+        (FULL, SHIRT_ORANGE, RESET),
+        (FULL, SHIRT_ORANGE, RESET),
+        (FULL, SHIRT_ORANGE, RESET),
+        (FULL, SHIRT_ORANGE, RESET),
+    ],
+    // row 4: body
+    [
+        EMPTY,
+        (FULL, SHIRT_ORANGE, RESET),
+        (FULL, SHIRT_ORANGE, RESET),
+        (FULL, SHIRT_ORANGE, RESET),
+        EMPTY,
+    ],
+];
+
+const PERSONA_4_WAITING: Sprite = [
+    // row 0: red hair
+    [
+        (LOWER, HAIR_RED, RESET),
+        (FULL, HAIR_RED, RESET),
+        (FULL, HAIR_RED, RESET),
+        (FULL, HAIR_RED, RESET),
+        (LOWER, HAIR_RED, RESET),
+    ],
+    // row 1: eyes — WAITING: wide-open
+    [
+        (FULL, SKIN_C, RESET),
+        (EYE_WAITING, HAIR_BLACK, SKIN_C),
+        (FULL, SKIN_C, RESET),
+        (EYE_WAITING, HAIR_BLACK, SKIN_C),
+        (FULL, SKIN_C, RESET),
+    ],
+    // row 2: chin
+    [
+        EMPTY,
+        (FULL, SKIN_C, RESET),
+        (FULL, SKIN_C, RESET),
+        (FULL, SKIN_C, RESET),
+        EMPTY,
+    ],
+    // row 3: shoulders — one arm down
+    [
+        EMPTY,
+        (FULL, SHIRT_ORANGE, RESET),
+        (FULL, SHIRT_ORANGE, RESET),
+        (FULL, SHIRT_ORANGE, RESET),
+        (UPPER, SHIRT_ORANGE, RESET),
+    ],
+    // row 4: body
+    [
+        EMPTY,
+        (FULL, SHIRT_ORANGE, RESET),
+        (FULL, SHIRT_ORANGE, RESET),
+        (FULL, SHIRT_ORANGE, RESET),
+        EMPTY,
+    ],
+];
+
+// ---------------------------------------------------------------------------
+// Persona 5 — "Purple Hair" — purple hair, blue hat, teal shirt
+// ---------------------------------------------------------------------------
+
+const PERSONA_5_IDLE: Sprite = [
     // row 0: blue hat over purple hair
     [
         (UPPER, HAT_BLUE, RESET),
@@ -315,12 +766,12 @@ const PERSONA_5: Sprite = [
         (FULL, HAT_BLUE, RESET),
         (UPPER, HAT_BLUE, RESET),
     ],
-    // row 1: purple hair + eyes
+    // row 1: purple hair + eyes — IDLE: sleepy
     [
         (FULL, HAIR_PURPLE, RESET),
-        (EYE, HAIR_BLACK, SKIN_A),
+        (EYE_IDLE, HAIR_BLACK, SKIN_A),
         (FULL, SKIN_A, RESET),
-        (EYE, HAIR_BLACK, SKIN_A),
+        (EYE_IDLE, HAIR_BLACK, SKIN_A),
         (FULL, HAIR_PURPLE, RESET),
     ],
     // row 2: chin with hair on sides
@@ -349,15 +800,176 @@ const PERSONA_5: Sprite = [
     ],
 ];
 
-/// All 6 persona sprites. Index is derived from project name via `AgentState::persona_from_name`.
-pub const PERSONAS: [Sprite; 6] = [
-    PERSONA_0,
-    PERSONA_1,
-    PERSONA_2,
-    PERSONA_3,
-    PERSONA_4,
-    PERSONA_5,
+const PERSONA_5_WORKING: Sprite = [
+    // row 0: blue hat over purple hair
+    [
+        (UPPER, HAT_BLUE, RESET),
+        (FULL, HAT_BLUE, RESET),
+        (FULL, HAT_BLUE, RESET),
+        (FULL, HAT_BLUE, RESET),
+        (UPPER, HAT_BLUE, RESET),
+    ],
+    // row 1: purple hair + eyes — WORKING: focused
+    [
+        (FULL, HAIR_PURPLE, RESET),
+        (EYE_WORKING, HAIR_BLACK, SKIN_A),
+        (FULL, SKIN_A, RESET),
+        (EYE_WORKING, HAIR_BLACK, SKIN_A),
+        (FULL, HAIR_PURPLE, RESET),
+    ],
+    // row 2: chin with hair on sides
+    [
+        (LOWER, HAIR_PURPLE, RESET),
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        (LOWER, HAIR_PURPLE, RESET),
+    ],
+    // row 3: shoulders — arms forward
+    [
+        (FULL, SHIRT_TEAL, RESET),
+        (FULL, SHIRT_TEAL, RESET),
+        (FULL, SHIRT_TEAL, RESET),
+        (FULL, SHIRT_TEAL, RESET),
+        (FULL, SHIRT_TEAL, RESET),
+    ],
+    // row 4: body
+    [
+        EMPTY,
+        (FULL, SHIRT_TEAL, RESET),
+        (FULL, SHIRT_TEAL, RESET),
+        (FULL, SHIRT_TEAL, RESET),
+        EMPTY,
+    ],
 ];
+
+const PERSONA_5_WAITING: Sprite = [
+    // row 0: blue hat over purple hair
+    [
+        (UPPER, HAT_BLUE, RESET),
+        (FULL, HAT_BLUE, RESET),
+        (FULL, HAT_BLUE, RESET),
+        (FULL, HAT_BLUE, RESET),
+        (UPPER, HAT_BLUE, RESET),
+    ],
+    // row 1: purple hair + eyes — WAITING: wide-open
+    [
+        (FULL, HAIR_PURPLE, RESET),
+        (EYE_WAITING, HAIR_BLACK, SKIN_A),
+        (FULL, SKIN_A, RESET),
+        (EYE_WAITING, HAIR_BLACK, SKIN_A),
+        (FULL, HAIR_PURPLE, RESET),
+    ],
+    // row 2: chin with hair on sides
+    [
+        (LOWER, HAIR_PURPLE, RESET),
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        (FULL, SKIN_A, RESET),
+        (LOWER, HAIR_PURPLE, RESET),
+    ],
+    // row 3: shoulders — one arm down
+    [
+        EMPTY,
+        (FULL, SHIRT_TEAL, RESET),
+        (FULL, SHIRT_TEAL, RESET),
+        (FULL, SHIRT_TEAL, RESET),
+        (UPPER, SHIRT_TEAL, RESET),
+    ],
+    // row 4: body
+    [
+        EMPTY,
+        (FULL, SHIRT_TEAL, RESET),
+        (FULL, SHIRT_TEAL, RESET),
+        (FULL, SHIRT_TEAL, RESET),
+        EMPTY,
+    ],
+];
+
+// ---------------------------------------------------------------------------
+// POSES and BLINK_POSES arrays
+// ---------------------------------------------------------------------------
+
+/// All 6 personas × 3 poses (Idle=0, Working=1, Waiting=2).
+/// Index with POSES[persona][pose_index].
+pub const POSES: [[Sprite; 3]; 6] = [
+    [PERSONA_0_IDLE, PERSONA_0_WORKING, PERSONA_0_WAITING],
+    [PERSONA_1_IDLE, PERSONA_1_WORKING, PERSONA_1_WAITING],
+    [PERSONA_2_IDLE, PERSONA_2_WORKING, PERSONA_2_WAITING],
+    [PERSONA_3_IDLE, PERSONA_3_WORKING, PERSONA_3_WAITING],
+    [PERSONA_4_IDLE, PERSONA_4_WORKING, PERSONA_4_WAITING],
+    [PERSONA_5_IDLE, PERSONA_5_WORKING, PERSONA_5_WAITING],
+];
+
+// ---------------------------------------------------------------------------
+// BLINK_POSES: identical to POSES but with EYE_BLINK in row 1 cols 1 and 3
+// ---------------------------------------------------------------------------
+
+/// Helper macro to create a blink variant of a sprite.
+/// Replaces row 1 col 1 and col 3 symbols with EYE_BLINK, keeping same fg/bg.
+macro_rules! blink_sprite {
+    ($base:expr) => {{
+        let mut s = $base;
+        // row 1 col 1: replace symbol with EYE_BLINK
+        s[1][1].0 = EYE_BLINK;
+        // row 1 col 3: replace symbol with EYE_BLINK
+        s[1][3].0 = EYE_BLINK;
+        s
+    }};
+}
+
+/// Blink variants of all poses. Only eye cells (row 1, col 1 and col 3) differ.
+pub const BLINK_POSES: [[Sprite; 3]; 6] = [
+    [
+        blink_sprite!(PERSONA_0_IDLE),
+        blink_sprite!(PERSONA_0_WORKING),
+        blink_sprite!(PERSONA_0_WAITING),
+    ],
+    [
+        blink_sprite!(PERSONA_1_IDLE),
+        blink_sprite!(PERSONA_1_WORKING),
+        blink_sprite!(PERSONA_1_WAITING),
+    ],
+    [
+        blink_sprite!(PERSONA_2_IDLE),
+        blink_sprite!(PERSONA_2_WORKING),
+        blink_sprite!(PERSONA_2_WAITING),
+    ],
+    [
+        blink_sprite!(PERSONA_3_IDLE),
+        blink_sprite!(PERSONA_3_WORKING),
+        blink_sprite!(PERSONA_3_WAITING),
+    ],
+    [
+        blink_sprite!(PERSONA_4_IDLE),
+        blink_sprite!(PERSONA_4_WORKING),
+        blink_sprite!(PERSONA_4_WAITING),
+    ],
+    [
+        blink_sprite!(PERSONA_5_IDLE),
+        blink_sprite!(PERSONA_5_WORKING),
+        blink_sprite!(PERSONA_5_WAITING),
+    ],
+];
+
+// ---------------------------------------------------------------------------
+// Pose sprite helper
+// ---------------------------------------------------------------------------
+
+/// Return a reference to the sprite for the given persona, pose, and blink state.
+///
+/// - `persona`: 0..6, clamped to max 5
+/// - `pose`: 0..3 (0=Idle, 1=Working, 2=Waiting), clamped to max 2
+/// - `is_blinking`: if true, returns the blink variant (eyes closed)
+pub fn pose_sprite(persona: usize, pose: usize, is_blinking: bool) -> &'static Sprite {
+    let p = persona.min(5);
+    let q = pose.min(2);
+    if is_blinking {
+        &BLINK_POSES[p][q]
+    } else {
+        &POSES[p][q]
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Rendering utilities
