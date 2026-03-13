@@ -79,20 +79,25 @@ Plans:
 **Plans:** 3/3 plans complete
 
 Plans:
-- [ ] 04-01-PLAN.md — JSONL parsing module: scanning, incremental reading, tool-to-activity mapping, unit tests
-- [ ] 04-02-PLAN.md — Filesystem watcher module: notify crate setup, mpsc channel bridge, event filtering
-- [ ] 04-03-PLAN.md — App integration: watcher + JSONL wiring, agent lifecycle (inactivity/removal/overflow), visual verification
+- [x] 04-01-PLAN.md — JSONL parsing module: scanning, incremental reading, tool-to-activity mapping, unit tests
+- [x] 04-02-PLAN.md — Filesystem watcher module: notify crate setup, mpsc channel bridge, event filtering
+- [x] 04-03-PLAN.md — App integration: watcher + JSONL wiring, agent lifecycle (inactivity/removal/overflow), visual verification
 
 ### Phase 5: Polish and Distribution
-**Goal**: The binary is installable from crates.io, works on macOS and Linux, and has the CLI flags and visual polish expected of a public tool
+**Goal**: The binary is installable via `cargo install office-minions`, works on macOS and Linux, and has the CLI flags and visual polish expected of a public tool
 **Depends on**: Phase 4
 **Requirements**: DIST-01, DIST-02, DIST-03
 **Success Criteria** (what must be TRUE):
-  1. Running `cargo install vibe-agent-office` produces a working binary without manual setup steps
+  1. Running `cargo install office-minions` produces a working binary without manual setup steps
   2. The binary runs correctly on both macOS (primary) and a Linux environment
-  3. Running `vibe-agent-office --help` prints a readable usage message including the `--watch-dir` flag
+  3. Running `office-minions --help` prints a readable usage message including the `--watch-dir` flag
   4. Passing `--watch-dir /custom/path` causes the binary to monitor that directory instead of `~/.claude/projects/`
-**Plans**: TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — CLI argument parsing (clap derive), AppConfig struct, App::new(config) refactor, --debug runtime flag
+- [ ] 05-02-PLAN.md — Cargo.toml package metadata, README.md, LICENSE, cargo publish --dry-run validation
+- [ ] 05-03-PLAN.md — Fade-in/fade-out animations, state-change flash, splash fade transition, visual verification
 
 ## Progress
 
@@ -105,4 +110,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 2. Office Rendering and Static Agents | 2/2 | Complete   | 2026-03-12 |
 | 3. Animation and State Machine | 2/2 | Complete   | 2026-03-13 |
 | 4. Live JSONL Integration | 3/3 | Complete   | 2026-03-13 |
-| 5. Polish and Distribution | 0/? | Not started | - |
+| 5. Polish and Distribution | 0/3 | Planning complete | - |
