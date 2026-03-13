@@ -69,7 +69,7 @@ completed: 2026-03-13
 - **Duration:** ~30 min
 - **Started:** 2026-03-13T09:00:00Z
 - **Completed:** 2026-03-13T09:30:00Z
-- **Tasks:** 2 automated + 1 pending human-verify checkpoint
+- **Tasks:** 3 (2 automated + 1 human-verify checkpoint, approved)
 - **Files modified:** 6
 
 ## Accomplishments
@@ -86,6 +86,7 @@ Each task was committed atomically:
 1. **TDD RED - Failing tests for fade/flash/SplashFade** - `c7d7b85` (test)
 2. **Task 1: Add fade/flash fields and SplashFade logic** - `92ec717` (feat)
 3. **Task 2: Extend render path with fade_progress and flash_ticks** - `5076e25` (feat)
+4. **Task 3: Visual verification checkpoint** - approved by human
 
 ## Files Created/Modified
 - `src/app.rs` - Added FADE_TICKS, FLASH_TICKS, SPLASH_FADE_DURATION constants; SplashFade variant to AppState; fade_progress/fading_out/flash_ticks to AgentState; tick-based animation logic; handle_fs_event sets flash_ticks on activity change
@@ -138,9 +139,9 @@ None - no external service configuration required.
 
 ## Next Phase Readiness
 
-- All animations are implemented and tested
-- Task 3 (visual verification) awaits human approval of animation quality
-- After human approval, Phase 5 is complete and the project is ready for distribution
+- All animations implemented, tested, and visually approved
+- Task 3 (visual verification) approved by human — fade-in, fade-out, flash, and splash transition confirmed
+- Phase 5 is complete; project is ready for distribution (`cargo publish`)
 
 ---
 *Phase: 05-polish-and-distribution*
