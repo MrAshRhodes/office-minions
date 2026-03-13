@@ -471,6 +471,16 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
         // Apply status tint over the sprite
         sprites::apply_status_tint(sprite_x, sprite_y, buf, &agent.status);
 
+        // Speech bubble (if active)
+        if let Some(text) = &agent.bubble_text {
+            if agent.bubble_ticks > 0 {
+                let border_color = sprites::status_style(&agent.status)
+                    .fg
+                    .unwrap_or(Color::White);
+                render_speech_bubble(text, sprite_x, sprite_y, border_color, buf, area);
+            }
+        }
+
         // Render the label centered within SLOT_WIDTH.
         // Use bright white + BOLD on a dark background for maximum readability
         // regardless of which floor tile colour sits beneath.
@@ -489,6 +499,104 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
                     .set_symbol(&ch.to_string())
                     .set_style(label_style);
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// render_speech_bubble
+// ---------------------------------------------------------------------------
+
+/// Render a speech bubble above a sprite position.
+///
+/// The bubble has a box-drawing frame (top/sides) and a down-pointing tail (▼)
+/// on the row just below the bubble, pointing toward the sprite below.
+/// Text is truncated at MAX_BUBBLE_WIDTH chars.
+/// Skips rendering entirely if the bubble would overlap wall rows.
+fn render_speech_bubble(
+    text: &str,
+    sprite_x: u16,
+    sprite_y: u16,
+    border_color: Color,
+    buf: &mut Buffer,
+    area: Rect,
+) {
+    const MAX_BUBBLE_WIDTH: usize = 16;
+
+    // Truncate text at char boundary
+    let text = match text.char_indices().nth(MAX_BUBBLE_WIDTH) {
+        Some((byte_idx, _)) => &text[..byte_idx],
+        None => text,
+    };
+
+    let inner_w = text.chars().count() as u16;
+    let bubble_w = inner_w + 2; // left + right border
+    let bubble_h: u16 = 3; // top border row + text row + tail row
+
+    // Center bubble over sprite col 2 (middle of the 5-wide sprite)
+    let bubble_x = sprite_x.saturating_add(2).saturating_sub(bubble_w / 2);
+    let bubble_y = sprite_y.saturating_sub(bubble_h);
+
+    // Skip if bubble would land in wall rows (y < area.top() + WALL_ROWS)
+    if bubble_y < area.top().saturating_add(WALL_ROWS) {
+        return;
+    }
+
+    let border_style = Style::default().fg(border_color).bg(palette::BG_DARK);
+    let text_style = Style::default().fg(Color::White).bg(palette::BG_DARK);
+    let tail_style = Style::default().fg(border_color);
+
+    // Row 0: top border ┌──...──┐
+    for dx in 0..bubble_w {
+        let cx = bubble_x + dx;
+        let cy = bubble_y;
+        if in_bounds(cx, cy, area) {
+            let sym = if dx == 0 {
+                "\u{250C}" // ┌
+            } else if dx == bubble_w - 1 {
+                "\u{2510}" // ┐
+            } else {
+                "\u{2500}" // ─
+            };
+            buf[(cx, cy)].set_symbol(sym).set_style(border_style);
+        }
+    }
+
+    // Row 1: text row │text│
+    {
+        let cy = bubble_y + 1;
+        // Left border
+        if in_bounds(bubble_x, cy, area) {
+            buf[(bubble_x, cy)]
+                .set_symbol("\u{2502}") // │
+                .set_style(border_style);
+        }
+        // Text chars
+        for (ci, ch) in text.chars().enumerate() {
+            let cx = bubble_x + 1 + ci as u16;
+            if in_bounds(cx, cy, area) {
+                buf[(cx, cy)]
+                    .set_symbol(&ch.to_string())
+                    .set_style(text_style);
+            }
+        }
+        // Right border
+        let cx_right = bubble_x + bubble_w - 1;
+        if in_bounds(cx_right, cy, area) {
+            buf[(cx_right, cy)]
+                .set_symbol("\u{2502}") // │
+                .set_style(border_style);
+        }
+    }
+
+    // Row 2: tail row — ▼ centered under the bubble
+    {
+        let cy = bubble_y + 2;
+        let tail_x = bubble_x + bubble_w / 2;
+        if in_bounds(tail_x, cy, area) {
+            buf[(tail_x, cy)]
+                .set_symbol("\u{25BC}") // ▼
+                .set_style(tail_style);
         }
     }
 }

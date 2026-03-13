@@ -17,32 +17,40 @@ fn buf_region_symbols(buf: &Buffer, x0: u16, y0: u16, x1: u16, y1: u16) -> Vec<S
     syms
 }
 
+/// Create a 5-agent array where the 5th (index 4) is the one with the bubble.
+/// Index 4 is a bottom-row agent (sprite_y ~14 in 24-row buffer), so the bubble
+/// has room to render above it without hitting wall rows.
+fn make_agents_with_bubble_at_slot4(text: &str, ticks: u8) -> Vec<AgentState> {
+    // Fill slots 0-3 with dummy agents, bubble agent at slot 4
+    let mut agents: Vec<AgentState> = (0..4)
+        .map(|i| AgentState::new(format!("dummy-{i}"), AgentStatus::Idle))
+        .collect();
+    let mut bubble_agent = AgentState::new("proj".to_string(), AgentStatus::Working);
+    bubble_agent.bubble_text = Some(text.to_string());
+    bubble_agent.bubble_ticks = ticks;
+    agents.push(bubble_agent);
+    agents
+}
+
 #[test]
 fn test_bubble_renders_frame() {
-    // Agent with a bubble should render box-drawing frame chars in the buffer
-    let mut agent = AgentState::new("proj".to_string(), AgentStatus::Working);
-    agent.bubble_text = Some("hacking away!".to_string());
-    agent.bubble_ticks = 30;
+    // Agent at bottom-row slot (index 4) with a bubble should render box-drawing frame chars
+    let agents = make_agents_with_bubble_at_slot4("hacking away!", 30);
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
     let text = buf_text(&buf);
-    // Box-drawing chars: ┌ ┐ └ ┘ ─ │ or tail ▼
-    let has_box = text.contains('\u{250C}')  // ┌
-        || text.contains('\u{2510}')          // ┐
-        || text.contains('\u{2500}')          // ─
-        || text.contains('\u{2502}');         // │
-    assert!(has_box, "Buffer should contain box-drawing chars for speech bubble frame");
+    // Box-drawing chars: ┌ ┐ ─ │ (vertical bar is bubble-specific; whiteboard uses ┌┐└┘─ but not │)
+    let has_vertical_bar = text.contains('\u{2502}'); // │
+    assert!(has_vertical_bar, "Buffer should contain vertical bar │ from speech bubble frame");
 }
 
 #[test]
 fn test_bubble_text_above_sprite() {
-    let mut agent = AgentState::new("proj".to_string(), AgentStatus::Working);
-    agent.bubble_text = Some("hacking away!".to_string());
-    agent.bubble_ticks = 30;
+    let agents = make_agents_with_bubble_at_slot4("hacking away!", 30);
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
     let text = buf_text(&buf);
     assert!(
         text.contains("hacking away!"),
@@ -54,12 +62,10 @@ fn test_bubble_text_above_sprite() {
 fn test_bubble_truncation() {
     // Text longer than 16 chars — only first 16 chars should appear
     let long_text = "abcdefghijklmnopqrstuvwxyz"; // 26 chars
-    let mut agent = AgentState::new("proj".to_string(), AgentStatus::Working);
-    agent.bubble_text = Some(long_text.to_string());
-    agent.bubble_ticks = 30;
+    let agents = make_agents_with_bubble_at_slot4(long_text, 30);
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
     let text = buf_text(&buf);
     // Should contain first 16 chars but not the 17th onward
     assert!(
@@ -74,10 +80,9 @@ fn test_bubble_truncation() {
 
 #[test]
 fn test_bubble_no_wall_corruption() {
-    // Bubble on top-row agent — should not corrupt wall rows
-    // Wall rows are y 0..3 from the buffer top
-    // The vertical bar │ (U+2502) is NOT used by whiteboard, so its presence in
-    // wall rows would indicate bubble corruption
+    // Bubble on top-row agent (slot 0) — should not corrupt wall rows.
+    // The vertical bar │ (U+2502) is NOT used by the whiteboard, so its presence
+    // in wall rows would indicate bubble corruption.
     let mut agent = AgentState::new("proj".to_string(), AgentStatus::Working);
     agent.bubble_text = Some("hacking!".to_string());
     agent.bubble_ticks = 30;
@@ -98,13 +103,11 @@ fn test_bubble_no_wall_corruption() {
 
 #[test]
 fn test_bubble_tail_char() {
-    // The tail character ▼ (U+25BC) should appear in the buffer
-    let mut agent = AgentState::new("proj".to_string(), AgentStatus::Working);
-    agent.bubble_text = Some("testing!".to_string());
-    agent.bubble_ticks = 30;
+    // The tail character ▼ (U+25BC) should appear in the buffer (bottom-row agent)
+    let agents = make_agents_with_bubble_at_slot4("testing!", 30);
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
     let text = buf_text(&buf);
     assert!(
         text.contains('\u{25BC}'),
@@ -115,12 +118,11 @@ fn test_bubble_tail_char() {
 #[test]
 fn test_bubble_not_rendered_when_ticks_zero() {
     // Bubble with ticks=0 should not render any bubble chars
-    let mut agent = AgentState::new("proj".to_string(), AgentStatus::Working);
-    agent.bubble_text = Some("should not show".to_string());
-    agent.bubble_ticks = 0;
+    // Use bottom-row agent so the only reason no bubble shows is ticks=0
+    let agents = make_agents_with_bubble_at_slot4("should not show", 0);
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
     let text = buf_text(&buf);
     assert!(
         !text.contains("should not show"),

@@ -246,9 +246,16 @@ impl App {
             }
         }
 
-        // Blink cycle: runs only during Office state
+        // Blink cycle and bubble timer: runs only during Office state
         if let AppState::Office = &self.state {
             for agent in &mut self.agents {
+                // Bubble timer countdown
+                if agent.bubble_ticks > 0 {
+                    agent.bubble_ticks -= 1;
+                    if agent.bubble_ticks == 0 {
+                        agent.bubble_text = None;
+                    }
+                }
                 // Blink for 1 tick every ~40 ticks (4 seconds at 10Hz)
                 let blink_phase = self.tick_counter.wrapping_add(agent.blink_offset);
                 agent.is_blinking = blink_phase % 40 == 0;
