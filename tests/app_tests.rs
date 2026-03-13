@@ -1,5 +1,5 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use office_minions::app::{App, AppState, AgentState, AgentStatus, ToolActivity, FRAME_RATE, SIM_TICK};
+use office_minions::app::{select_phrase, App, AppState, AgentState, AgentStatus, ToolActivity, FRAME_RATE, SIM_TICK};
 use std::time::Duration;
 
 #[test]
@@ -397,6 +397,11 @@ fn test_bubble_timer_countdown() {
     let mut agent = AgentState::new("timer-test".to_string(), AgentStatus::Working);
     agent.bubble_text = Some("test".to_string());
     agent.bubble_ticks = 5;
+    // In debug builds, advance_mock_events runs on each tick.
+    // Set mock_tick to the middle of the Coding range (35..=59) so the agent
+    // stays in Coding state and doesn't clear the bubble via activity transition.
+    #[cfg(debug_assertions)]
+    { agent.mock_tick = 45; }
 
     let mut app = make_office_app(vec![agent]);
     app.tick();
@@ -413,9 +418,13 @@ fn test_bubble_timer_countdown() {
 #[test]
 fn test_bubble_auto_clear() {
     // Agent with bubble_ticks=1 and bubble_text=Some("hi"); call tick(); ticks->0 and text->None
-    let mut agent = AgentState::new("auto-clear".to_string(), AgentStatus::Working);
+    let mut agent = AgentState::new("auto-clear".to_string(), AgentStatus::Idle);
     agent.bubble_text = Some("hi".to_string());
     agent.bubble_ticks = 1;
+    // In debug builds, keep mock_tick in Idle range (0..=19) so activity doesn't change
+    // This ensures the bubble clears via the timer, not via an activity transition
+    #[cfg(debug_assertions)]
+    { agent.mock_tick = 5; }
 
     let mut app = make_office_app(vec![agent]);
     app.tick();
@@ -441,5 +450,106 @@ fn test_bubble_no_countdown_when_ticks_zero() {
     assert_eq!(
         app.agents[0].bubble_ticks, 0,
         "bubble_ticks should remain 0 when already 0 (no underflow)"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 Plan 02: Mock event system and phrase selection tests (Task 2)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_phrase_idle_returns_none() {
+    let result = select_phrase(&ToolActivity::Idle, 0, 0);
+    assert!(
+        result.is_none(),
+        "select_phrase for Idle should return None, got: {result:?}"
+    );
+}
+
+#[test]
+fn test_phrase_selection_varies() {
+    // Calling select_phrase with same activity but different persona values
+    // should return at least 2 different phrases across persona 0..5
+    let mut phrases = std::collections::HashSet::new();
+    for persona in 0..6 {
+        if let Some(phrase) = select_phrase(&ToolActivity::Coding, persona, 0) {
+            phrases.insert(phrase);
+        }
+    }
+    assert!(
+        phrases.len() >= 2,
+        "select_phrase should return at least 2 distinct phrases across personas 0..5, got: {phrases:?}"
+    );
+}
+
+#[test]
+fn test_phrase_non_idle_returns_some() {
+    let activities = [
+        ToolActivity::Coding,
+        ToolActivity::Reading,
+        ToolActivity::Running,
+        ToolActivity::Waiting,
+    ];
+    for activity in &activities {
+        let result = select_phrase(activity, 0, 0);
+        assert!(
+            result.is_some(),
+            "select_phrase for {activity:?} should return Some, got None"
+        );
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn test_mock_event_cycle() {
+    // Create App in Office state with one agent (activity=Idle, mock_tick=0)
+    // Call tick() 110 times and track activity changes
+    let mut agent = AgentState::new("cycle-test".to_string(), AgentStatus::Idle);
+    agent.mock_tick = 0;
+
+    let mut app = make_office_app(vec![agent]);
+    let mut activities_seen = std::collections::HashSet::new();
+    activities_seen.insert(app.agents[0].activity);
+
+    for _ in 0..110 {
+        app.tick();
+        activities_seen.insert(app.agents[0].activity);
+    }
+
+    assert!(
+        activities_seen.len() >= 3,
+        "Agent should cycle through at least 3 different ToolActivity variants in 110 ticks, got: {activities_seen:?}"
+    );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn test_bubble_reset_on_activity_change() {
+    // Agent with Coding activity and bubble_ticks=10
+    // Advance mock_tick to a point that triggers transition to a different activity
+    // Then call tick() and verify bubble_ticks resets to BUBBLE_TICKS and text changed
+    let mut agent = AgentState::new("reset-test".to_string(), AgentStatus::Working);
+    agent.activity = ToolActivity::Coding;
+    agent.bubble_text = Some("old text".to_string());
+    agent.bubble_ticks = 10;
+    // mock_tick=19 → next tick will move to 20 → Reading (transition from Idle which is 0..=19)
+    // Actually we need to set the agent to be in Idle state at mock_tick=19 so next tick goes to Reading
+    agent.activity = ToolActivity::Idle;
+    agent.status = AgentStatus::Idle;
+    agent.mock_tick = 19; // next advance_mock_events call: mock_tick becomes 20 → Reading
+
+    let mut app = make_office_app(vec![agent]);
+    // The tick() call will: run bubble timer (10→9), run blink, then run advance_mock_events
+    // advance_mock_events: mock_tick 19→20 → Reading → sets new bubble
+    app.tick();
+
+    assert_eq!(
+        app.agents[0].bubble_ticks, BUBBLE_TICKS,
+        "bubble_ticks should reset to BUBBLE_TICKS ({BUBBLE_TICKS}) on activity transition"
+    );
+    let text = app.agents[0].bubble_text.as_deref().unwrap_or("");
+    assert!(
+        text != "old text",
+        "bubble_text should change on activity transition"
     );
 }

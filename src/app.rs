@@ -4,6 +4,15 @@ use crossterm::event::{self, Event};
 
 use crate::events;
 
+// ---------------------------------------------------------------------------
+// Phrase tables for speech bubbles
+// ---------------------------------------------------------------------------
+
+const CODING_PHRASES: &[&str] = &["hacking away!", "*typing furiously*", "almost got it..."];
+const READING_PHRASES: &[&str] = &["ooh, found something!", "scanning...", "hmm, let me think..."];
+const RUNNING_PHRASES: &[&str] = &["running it!", "test time!", "fingers crossed..."];
+const WAITING_PHRASES: &[&str] = &["anyone there?", "waiting...", "hello?"];
+
 /// Frame render rate: ~30fps
 pub const FRAME_RATE: Duration = Duration::from_millis(33);
 /// Simulation tick rate: 10Hz
@@ -39,7 +48,7 @@ pub enum AgentStatus {
 ///
 /// `status` is the coarse visual state (used by tint/status_style).
 /// `activity` is the finer state that selects which pose sprite to display.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ToolActivity {
     /// Agent is idle — no active work
     Idle,
@@ -160,6 +169,22 @@ impl AgentState {
     }
 }
 
+/// Select a playful phrase for a speech bubble based on activity, persona, and tick.
+///
+/// Returns `None` for `ToolActivity::Idle` (no bubble when idle).
+/// Phrase selection varies by `(persona + tick as usize) % phrases.len()` for variety.
+pub fn select_phrase(activity: &ToolActivity, persona: usize, tick: u8) -> Option<String> {
+    let phrases: &[&str] = match activity {
+        ToolActivity::Idle => return None,
+        ToolActivity::Coding => CODING_PHRASES,
+        ToolActivity::Reading => READING_PHRASES,
+        ToolActivity::Running => RUNNING_PHRASES,
+        ToolActivity::Waiting => WAITING_PHRASES,
+    };
+    let idx = (persona + tick as usize) % phrases.len();
+    Some(phrases[idx].to_string())
+}
+
 /// Application state
 pub struct App {
     /// Current visual state
@@ -174,12 +199,28 @@ pub struct App {
 
 impl Default for App {
     fn default() -> Self {
+        #[cfg(debug_assertions)]
+        let agents = {
+            let mut v = vec![
+                AgentState::new("vibe-agent".to_string(), AgentStatus::Idle),
+                AgentState::new("pixel-art".to_string(), AgentStatus::Working),
+                AgentState::new("code-review".to_string(), AgentStatus::Waiting),
+            ];
+            // Stagger mock_tick offsets so agents don't all change state simultaneously
+            v[0].mock_tick = 0;
+            v[1].mock_tick = 37; // ~1/3 of 110-tick cycle
+            v[2].mock_tick = 73; // ~2/3 of 110-tick cycle
+            v
+        };
+        #[cfg(not(debug_assertions))]
+        let agents = Vec::new();
+
         Self {
             state: AppState::Splash {
                 started: Instant::now(),
             },
             should_quit: false,
-            agents: Vec::new(),
+            agents,
             tick_counter: 0,
         }
     }
@@ -236,6 +277,43 @@ impl App {
         }
     }
 
+    /// Advance mock events for each agent (debug builds only).
+    ///
+    /// Increments each agent's mock_tick and computes the new activity
+    /// based on the tick modulo a 110-tick cycle. On activity change:
+    ///   - Updates activity and status fields
+    ///   - Sets bubble_text and bubble_ticks from phrase selection
+    ///   - Clears bubble immediately on Idle transition
+    #[cfg(debug_assertions)]
+    fn advance_mock_events(&mut self) {
+        for agent in &mut self.agents {
+            agent.mock_tick = agent.mock_tick.wrapping_add(1);
+            let new_activity = match agent.mock_tick % 110 {
+                0..=19 => ToolActivity::Idle,
+                20..=34 => ToolActivity::Reading,
+                35..=59 => ToolActivity::Coding,
+                60..=69 => ToolActivity::Running,
+                70..=89 => ToolActivity::Waiting,
+                90..=109 => ToolActivity::Coding,
+                _ => ToolActivity::Idle,
+            };
+            if new_activity != agent.activity {
+                agent.activity = new_activity;
+                agent.status = new_activity.to_status();
+                if let Some(phrase) = select_phrase(&new_activity, agent.persona, self.tick_counter) {
+                    agent.bubble_text = Some(phrase);
+                    agent.bubble_ticks = BUBBLE_TICKS;
+                }
+                // When transitioning to Idle, no bubble (select_phrase returns None)
+                // but we still clear any existing bubble
+                if new_activity == ToolActivity::Idle {
+                    agent.bubble_text = None;
+                    agent.bubble_ticks = 0;
+                }
+            }
+        }
+    }
+
     /// Advance simulation state by one tick.
     /// Transitions Splash -> Office after SPLASH_DURATION.
     /// Advances the blink cycle for each agent during Office state.
@@ -261,6 +339,10 @@ impl App {
                 agent.is_blinking = blink_phase % 40 == 0;
             }
             self.tick_counter = self.tick_counter.wrapping_add(1);
+
+            // Advance mock events (debug builds only)
+            #[cfg(debug_assertions)]
+            self.advance_mock_events();
         }
     }
 }
