@@ -469,10 +469,17 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
             buf,
         );
 
-        // Apply status tint over the sprite
-        sprites::apply_status_tint(sprite_x, sprite_y, buf, &agent.status);
+        // Apply status tint over the sprite, passing fade and flash state
+        sprites::apply_status_tint(
+            sprite_x,
+            sprite_y,
+            buf,
+            &agent.status,
+            agent.fade_progress,
+            agent.flash_ticks,
+        );
 
-        // Speech bubble (if active)
+        // Speech bubble (if active and agent is fully visible)
         if let Some(text) = &agent.bubble_text {
             if agent.bubble_ticks > 0 {
                 let border_color = sprites::status_style(&agent.status)
@@ -485,13 +492,17 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
         // Render the label centered within SLOT_WIDTH.
         // Use bright white + BOLD on a dark background for maximum readability
         // regardless of which floor tile colour sits beneath.
+        // DIM the label when agent is fading in/out.
         let label = agent.label();
         let label_len = label.chars().count() as u16;
         let label_x = cluster_x0 + slot.desk_x + (SLOT_WIDTH.saturating_sub(label_len)) / 2;
-        let label_style = Style::default()
+        let mut label_style = Style::default()
             .fg(Color::White)
             .bg(palette::BG_DARK)
             .add_modifier(Modifier::BOLD);
+        if agent.fade_progress < 1.0 {
+            label_style = label_style.add_modifier(Modifier::DIM);
+        }
         for (ci, ch) in label.chars().enumerate() {
             let cx = label_x + ci as u16;
             let cy = label_y;

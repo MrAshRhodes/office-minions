@@ -1020,11 +1020,36 @@ pub fn status_style(status: &AgentStatus) -> Style {
 
 /// Apply status tint to all non-space cells in a 5×5 region.
 ///
+/// Accepts `fade_progress` (0.0=invisible, 1.0=fully visible) and `flash_ticks`
+/// (>0 means a brief brightness pulse is active) to apply animation effects:
+/// - fade_progress < 1.0: adds DIM modifier to indicate partial visibility
+/// - flash_ticks > 0: removes DIM and adds BOLD for a brief brightness pulse
+///
 /// Only cells with a non-space symbol receive the tint; empty/transparent
 /// cells are left untouched to prevent floor color corruption (Pitfall 1).
-pub fn apply_status_tint(x0: u16, y0: u16, buf: &mut Buffer, status: &AgentStatus) {
+pub fn apply_status_tint(
+    x0: u16,
+    y0: u16,
+    buf: &mut Buffer,
+    status: &AgentStatus,
+    fade_progress: f32,
+    flash_ticks: u8,
+) {
     let area = *buf.area();
-    let tint = status_style(status);
+    let mut tint = status_style(status);
+
+    // Fade: agents that haven't fully faded in get DIM modifier
+    if fade_progress < 1.0 {
+        tint = tint.add_modifier(Modifier::DIM);
+    }
+
+    // Flash: brief brightness pulse on state change
+    // Remove DIM (if present from idle status or fade) during flash to create visible pulse
+    if flash_ticks > 0 {
+        tint = tint.remove_modifier(Modifier::DIM);
+        tint = tint.add_modifier(Modifier::BOLD);
+    }
+
     for row in 0..5u16 {
         for col in 0..5u16 {
             let x = x0.saturating_add(col);
