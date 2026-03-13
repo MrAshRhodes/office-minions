@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Scaffold and Event Loop** - Proven binary with decoupled render loop, panic safety, and static office skeleton
 - [x] **Phase 2: Office Rendering and Static Agents** - Charming pixel-art office with sprite characters at desks, all visual primitives validated (completed 2026-03-12)
-- [ ] **Phase 3: Animation and State Machine** - Agents animate with activity-mapped poses and speech bubbles driven by mock events
+- [x] **Phase 3: Animation and State Machine** - Agents animate with activity-mapped poses and speech bubbles driven by mock events (completed 2026-03-13)
 - [ ] **Phase 4: Live JSONL Integration** - Real Claude Code sessions discovered and displayed; product is genuinely useful
 - [ ] **Phase 5: Polish and Distribution** - Installable binary with CLI flags and polished entry/exit animations
 
@@ -61,7 +61,7 @@ Plans:
   2. When an agent changes state, a speech bubble appears showing human-readable activity text (e.g., "writing code", "searching files")
   3. Speech bubbles disappear automatically after 3-4 seconds without user interaction
   4. State transitions are driven by an explicit FSM — agents move through Idle, Working, and Waiting states in response to events
-**Plans:** 1/2 plans executed
+**Plans:** 2/2 plans complete
 
 Plans:
 - [ ] 03-01-PLAN.md — FSM data model (ToolActivity enum), pose sprite arrays (6 personas x 3 poses + blink variants), blink cycle
@@ -98,6 +98,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 |-------|----------------|--------|-----------|
 | 1. Scaffold and Event Loop | 2/2 | Complete | 2026-03-12 |
 | 2. Office Rendering and Static Agents | 2/2 | Complete   | 2026-03-12 |
-| 3. Animation and State Machine | 1/2 | In Progress|  |
+| 3. Animation and State Machine | 2/2 | Complete   | 2026-03-13 |
 | 4. Live JSONL Integration | 0/? | Not started | - |
 | 5. Polish and Distribution | 0/? | Not started | - |

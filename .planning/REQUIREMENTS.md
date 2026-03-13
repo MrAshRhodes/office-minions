@@ -26,8 +26,8 @@
 
 - [x] **ANIM-01**: Agent state machine with Idle, Working, and Waiting states
 - [x] **ANIM-02**: Activity-mapped sprite poses — distinct visual for typing, reading, thinking, idle, waiting
-- [ ] **ANIM-03**: Speech bubbles appear on activity change showing current tool ("writing code", "searching files")
-- [ ] **ANIM-04**: Speech bubbles are transient — appear for 3-4 seconds then fade
+- [x] **ANIM-03**: Speech bubbles appear on activity change showing current tool ("writing code", "searching files")
+- [x] **ANIM-04**: Speech bubbles are transient — appear for 3-4 seconds then fade
 
 ### TUI Fundamentals
 
@@ -90,8 +90,8 @@
 | AGENT-06 | Phase 2 | Complete |
 | ANIM-01 | Phase 3 | Complete |
 | ANIM-02 | Phase 3 | Complete |
-| ANIM-03 | Phase 3 | Pending |
-| ANIM-04 | Phase 3 | Pending |
+| ANIM-03 | Phase 3 | Complete |
+| ANIM-04 | Phase 3 | Complete |
 | TUI-01 | Phase 1 | Complete |
 | TUI-02 | Phase 2 | Complete |
 | TUI-03 | Phase 4 | Pending |
