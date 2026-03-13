@@ -286,6 +286,7 @@ fn test_widget_large_area_office_state_shows_office() {
         fs_rx: None,
         file_offsets: std::collections::HashMap::new(),
         name_counts: std::collections::HashMap::new(),
+        config: office_minions::app::AppConfig::default(),
     };
     let widget: &App = &app;
     widget.render(*buf.area(), &mut buf);

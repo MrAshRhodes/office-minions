@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use clap::Parser;
 use crossterm::event::{self, Event};
 
 use crate::events;
@@ -30,8 +31,87 @@ pub const BUBBLE_TICKS: u8 = 35;
 pub const IDLE_TIMEOUT_TICKS: u32 = 600;
 /// Ticks until agent is removed (~5 minutes at 10Hz = 3000 ticks)
 pub const REMOVAL_TIMEOUT_TICKS: u32 = 3000;
-/// Maximum agents in the office (8 desk slots)
+/// Maximum agents in the office (8 desk slots) — default value for AppConfig
 pub const MAX_AGENTS: usize = 8;
+
+// ---------------------------------------------------------------------------
+// CLI argument parsing
+// ---------------------------------------------------------------------------
+
+/// Validate that max_agents is in the range 1..=16 for the --max-agents flag.
+fn parse_max_agents(s: &str) -> Result<usize, String> {
+    let n: usize = s
+        .parse()
+        .map_err(|_| format!("'{s}' is not a valid integer"))?;
+    if n < 1 || n > 16 {
+        Err(format!(
+            "{n} is not in range 1..=16 (office has 8 desks per row, max 16 total)"
+        ))
+    } else {
+        Ok(n)
+    }
+}
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "office-minions",
+    version,
+    about = "Watch your Claude Code agents work in a charming ASCII pixel-art office"
+)]
+pub struct CliArgs {
+    /// Directory to watch for Claude Code JSONL files (default: ~/.claude/projects)
+    #[arg(long, value_name = "PATH")]
+    pub watch_dir: Option<PathBuf>,
+
+    /// Skip splash screen and start directly in office view
+    #[arg(long)]
+    pub no_splash: bool,
+
+    /// Maximum number of agents to display (1-16)
+    #[arg(long, default_value_t = 8, value_parser = parse_max_agents)]
+    pub max_agents: usize,
+
+    /// Show demo agents (for screenshots and demos; works in release builds)
+    #[arg(long)]
+    pub debug: bool,
+}
+
+// ---------------------------------------------------------------------------
+// AppConfig: runtime configuration passed to App::new()
+// ---------------------------------------------------------------------------
+
+/// Runtime configuration for the application.
+///
+/// Constructed from parsed CLI arguments in main() and passed to `App::new()`.
+/// Separates argument parsing (clap) from application construction (App).
+#[derive(Debug, Clone)]
+pub struct AppConfig {
+    /// Override the directory to watch for JSONL files.
+    /// When None, defaults to `~/.claude/projects/`.
+    pub watch_dir: Option<PathBuf>,
+    /// If true, skip the splash screen and start directly in `AppState::Office`.
+    pub no_splash: bool,
+    /// Maximum number of agents to display (1-16). Enforced in handle_fs_event.
+    pub max_agents: usize,
+    /// If true, load demo agents instead of starting the real filesystem watcher.
+    /// Replaces the old `#[cfg(debug_assertions)]` gate — works in release builds.
+    pub debug: bool,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            watch_dir: None,
+            no_splash: false,
+            max_agents: MAX_AGENTS,
+            debug: false,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// AppState
+// ---------------------------------------------------------------------------
 
 /// The visual state of the application
 #[derive(Debug)]
@@ -120,8 +200,8 @@ pub struct AgentState {
     pub idle_ticks: u32,
     /// Whether this agent was discovered from a subagent JSONL
     pub is_subagent: bool,
-    /// Debug: mock event tick counter (only compiled in debug builds)
-    #[cfg(debug_assertions)]
+    /// Mock event tick counter for debug demo agents.
+    /// Unconditionally present (not #[cfg(debug_assertions)]) so --debug works in release builds.
     pub mock_tick: u16,
 }
 
@@ -151,7 +231,6 @@ impl AgentState {
             jsonl_path: None,
             idle_ticks: 0,
             is_subagent: false,
-            #[cfg(debug_assertions)]
             mock_tick: 0,
         }
     }
@@ -190,7 +269,6 @@ impl AgentState {
             jsonl_path: Some(info.jsonl_path.clone()),
             idle_ticks: 0,
             is_subagent: info.is_subagent,
-            #[cfg(debug_assertions)]
             mock_tick: 0,
         }
     }
@@ -262,12 +340,26 @@ pub struct App {
     pub file_offsets: HashMap<PathBuf, u64>,
     /// Project name occurrence counter for suffix assignment
     pub name_counts: HashMap<String, usize>,
+    /// Runtime configuration (watch_dir, max_agents, no_splash, debug flags)
+    pub config: AppConfig,
 }
 
 impl Default for App {
     fn default() -> Self {
-        #[cfg(debug_assertions)]
-        let (agents, watcher_guard, fs_rx, file_offsets, name_counts) = {
+        App::new(AppConfig::default())
+    }
+}
+
+impl App {
+    /// Create an App with the given runtime configuration.
+    ///
+    /// - If `config.debug` is true: create demo agents (no real watcher started).
+    /// - Otherwise: compute watch_dir from config (or HOME default), scan JSONL sessions,
+    ///   start filesystem watcher.
+    /// - If `config.no_splash` is true: start in `AppState::Office` instead of `AppState::Splash`.
+    pub fn new(config: AppConfig) -> Self {
+        let (agents, watcher_guard, fs_rx, file_offsets, name_counts) = if config.debug {
+            // Debug mode: create demo agents with staggered mock_tick offsets
             let mut v = vec![
                 AgentState::new("vibe-agent".to_string(), AgentStatus::Idle),
                 AgentState::new("pixel-art".to_string(), AgentStatus::Working),
@@ -278,12 +370,12 @@ impl Default for App {
             v[1].mock_tick = 37; // ~1/3 of 110-tick cycle
             v[2].mock_tick = 73; // ~2/3 of 110-tick cycle
             (v, None, None, HashMap::new(), HashMap::new())
-        };
-
-        #[cfg(not(debug_assertions))]
-        let (agents, watcher_guard, fs_rx, file_offsets, name_counts) = {
-            let home = std::env::var("HOME").unwrap_or_default();
-            let watch_dir = PathBuf::from(&home).join(".claude").join("projects");
+        } else {
+            // Release / non-debug mode: use real JSONL scanning and filesystem watcher
+            let watch_dir = config.watch_dir.clone().unwrap_or_else(|| {
+                let home = std::env::var("HOME").unwrap_or_default();
+                PathBuf::from(home).join(".claude").join("projects")
+            });
 
             // Startup scan: find sessions active in the last 5 minutes
             let sessions = jsonl::scan_claude_projects(&watch_dir, Duration::from_secs(300));
@@ -297,6 +389,9 @@ impl Default for App {
                 let suffix = if *count > 1 { Some(*count) } else { None };
                 agents.push(AgentState::from_session(info, suffix));
             }
+
+            // Truncate to max_agents
+            agents.truncate(config.max_agents);
 
             // Read initial state from each JSONL (find last tool event)
             let mut file_offsets: HashMap<PathBuf, u64> = HashMap::new();
@@ -326,10 +421,16 @@ impl Default for App {
             (agents, watcher_guard, rx, file_offsets, name_counts)
         };
 
-        Self {
-            state: AppState::Splash {
+        let initial_state = if config.no_splash {
+            AppState::Office
+        } else {
+            AppState::Splash {
                 started: Instant::now(),
-            },
+            }
+        };
+
+        Self {
+            state: initial_state,
             should_quit: false,
             agents,
             tick_counter: 0,
@@ -337,11 +438,10 @@ impl Default for App {
             fs_rx,
             file_offsets,
             name_counts,
+            config,
         }
     }
-}
 
-impl App {
     /// Create an App with a specific splash start time (for testing).
     pub fn with_splash_start(started: Instant) -> Self {
         Self {
@@ -353,6 +453,7 @@ impl App {
             fs_rx: None,
             file_offsets: HashMap::new(),
             name_counts: HashMap::new(),
+            config: AppConfig::default(),
         }
     }
 
@@ -362,7 +463,7 @@ impl App {
     /// updates the agent's activity with the latest tool event.
     ///
     /// If the path is unknown, creates a new agent. If the office is full
-    /// (MAX_AGENTS), the longest-idle agent is evicted first.
+    /// (config.max_agents), the longest-idle agent is evicted first.
     pub fn handle_fs_event(&mut self, path: PathBuf) {
         // Read new lines from the changed file
         let lines = match jsonl::read_new_lines(&path, &mut self.file_offsets) {
@@ -402,7 +503,7 @@ impl App {
             let is_subagent = jsonl::is_subagent_path(&path);
 
             // Handle desk overflow: evict longest-idle agent if at capacity
-            if self.agents.len() >= MAX_AGENTS {
+            if self.agents.len() >= self.config.max_agents {
                 if let Some(evict_idx) = self
                     .agents
                     .iter()
@@ -485,14 +586,16 @@ impl App {
         }
     }
 
-    /// Advance mock events for each agent (debug builds only).
+    /// Advance mock events for each agent (runtime debug mode).
     ///
     /// Increments each agent's mock_tick and computes the new activity
     /// based on the tick modulo a 110-tick cycle. On activity change:
     ///   - Updates activity and status fields
     ///   - Sets bubble_text and bubble_ticks from phrase selection
     ///   - Clears bubble immediately on Idle transition
-    #[cfg(debug_assertions)]
+    ///
+    /// Note: Previously gated by #[cfg(debug_assertions)]; now uses runtime
+    /// self.config.debug so --debug works in release builds too.
     fn advance_mock_events(&mut self) {
         for agent in &mut self.agents {
             // Only advance mock events for debug demo agents (no jsonl_path).
@@ -537,7 +640,7 @@ impl App {
     ///    b. Increments idle_ticks for JSONL-tracked agents; dims to Idle at threshold.
     ///    c. Removes agents silent for REMOVAL_TIMEOUT_TICKS.
     ///    d. Advances blink cycle and bubble timers for all agents.
-    ///    e. In debug builds, advances mock events.
+    ///    e. If config.debug, advances mock events (runtime flag, works in release too).
     pub fn tick(&mut self) {
         if let AppState::Splash { started } = &self.state {
             if started.elapsed() >= SPLASH_DURATION {
@@ -602,9 +705,10 @@ impl App {
             }
             self.tick_counter = self.tick_counter.wrapping_add(1);
 
-            // Advance mock events (debug builds only)
-            #[cfg(debug_assertions)]
-            self.advance_mock_events();
+            // Advance mock events — runtime flag (not compile-time), works in release builds
+            if self.config.debug {
+                self.advance_mock_events();
+            }
         }
     }
 }

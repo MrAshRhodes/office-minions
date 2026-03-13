@@ -438,13 +438,10 @@ fn render_water_cooler(x: u16, y: u16, buf: &mut Buffer, area: Rect) {
 // ---------------------------------------------------------------------------
 
 /// Render agent sprites, status tinting, and labels at desk positions.
-/// Only the first 8 agents are rendered; overflow is shown in the status bar.
+/// Renders up to `slots.len()` (8) agents — the physical desk layout limit.
+/// The data layer (handle_fs_event) enforces config.max_agents; this function
+/// is a safe fallback using the actual slot count rather than the old hard-coded 8.
 fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
-    let displayed = agents.len().min(8);
-    if displayed == 0 {
-        return;
-    }
-
     let x0 = area.left() + WALL_COLS;
     let x1 = area.right().saturating_sub(WALL_COLS);
     let interior_width = x1.saturating_sub(x0);
@@ -452,8 +449,12 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
     let cluster_y0 = area.top() + WALL_ROWS;
 
     let slots = desk_slots(cluster_y0);
+    let displayed = agents.len().min(slots.len());
+    if displayed == 0 {
+        return;
+    }
 
-    for (i, agent) in agents.iter().take(8).enumerate() {
+    for (i, agent) in agents.iter().take(displayed).enumerate() {
         let slot = &slots[i];
         let sprite_x = cluster_x0 + slot.desk_x;
         let sprite_y = slot.sprite_y;

@@ -1,5 +1,5 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use office_minions::app::{select_phrase, App, AppState, AgentState, AgentStatus, ToolActivity, FRAME_RATE, SIM_TICK};
+use office_minions::app::{select_phrase, App, AppConfig, AppState, AgentState, AgentStatus, CliArgs, ToolActivity, FRAME_RATE, SIM_TICK};
 use std::time::Duration;
 
 #[test]
@@ -397,11 +397,11 @@ fn test_bubble_timer_countdown() {
     let mut agent = AgentState::new("timer-test".to_string(), AgentStatus::Working);
     agent.bubble_text = Some("test".to_string());
     agent.bubble_ticks = 5;
-    // In debug builds, advance_mock_events runs on each tick.
-    // Set mock_tick to the middle of the Coding range (35..=59) so the agent
-    // stays in Coding state and doesn't clear the bubble via activity transition.
-    #[cfg(debug_assertions)]
-    { agent.mock_tick = 45; }
+    // Set mock_tick to the middle of the Coding range (35..=59).
+    // advance_mock_events only runs when config.debug=true; make_office_app uses
+    // App::with_splash_start which defaults to debug=false, so mock_tick won't advance.
+    // Setting it here is harmless and keeps the test intention clear.
+    agent.mock_tick = 45;
 
     let mut app = make_office_app(vec![agent]);
     app.tick();
@@ -421,10 +421,10 @@ fn test_bubble_auto_clear() {
     let mut agent = AgentState::new("auto-clear".to_string(), AgentStatus::Idle);
     agent.bubble_text = Some("hi".to_string());
     agent.bubble_ticks = 1;
-    // In debug builds, keep mock_tick in Idle range (0..=19) so activity doesn't change
-    // This ensures the bubble clears via the timer, not via an activity transition
-    #[cfg(debug_assertions)]
-    { agent.mock_tick = 5; }
+    // Keep mock_tick in Idle range (0..=19).
+    // advance_mock_events only runs when config.debug=true; make_office_app defaults
+    // to debug=false, so mock_tick won't advance during tick(). Setting here for clarity.
+    agent.mock_tick = 5;
 
     let mut app = make_office_app(vec![agent]);
     app.tick();
@@ -499,15 +499,16 @@ fn test_phrase_non_idle_returns_some() {
     }
 }
 
-#[cfg(debug_assertions)]
 #[test]
 fn test_mock_event_cycle() {
     // Create App in Office state with one agent (activity=Idle, mock_tick=0)
-    // Call tick() 110 times and track activity changes
+    // Call tick() 110 times and track activity changes.
+    // advance_mock_events runs when config.debug=true (runtime flag, not compile-time).
     let mut agent = AgentState::new("cycle-test".to_string(), AgentStatus::Idle);
     agent.mock_tick = 0;
 
     let mut app = make_office_app(vec![agent]);
+    app.config.debug = true; // Enable mock event advancement
     let mut activities_seen = std::collections::HashSet::new();
     activities_seen.insert(app.agents[0].activity);
 
@@ -522,12 +523,158 @@ fn test_mock_event_cycle() {
     );
 }
 
-#[cfg(debug_assertions)]
+// ---------------------------------------------------------------------------
+// Phase 5 Plan 01: CliArgs and AppConfig tests (Task 1)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_cli_help_succeeds() {
+    // --help is captured by clap and returns an Err(clap::error::Error) with kind DisplayHelp
+    // try_parse_from returns Err for --help (clap design), but it should not panic
+    use clap::Parser;
+    let result = CliArgs::try_parse_from(["office-minions", "--help"]);
+    // clap returns an error for --help (it exits normally in real runs)
+    // The important thing is it doesn't panic and returns the help error variant
+    assert!(
+        result.is_err(),
+        "clap returns Err for --help (this is expected behavior)"
+    );
+    let err = result.unwrap_err();
+    assert_eq!(
+        err.kind(),
+        clap::error::ErrorKind::DisplayHelp,
+        "Expected DisplayHelp error kind for --help"
+    );
+}
+
+#[test]
+fn test_cli_help_text_contains_flags() {
+    use clap::CommandFactory;
+    let mut cmd = CliArgs::command();
+    let help_text = format!("{}", cmd.render_help());
+    assert!(
+        help_text.contains("watch-dir"),
+        "Help text should contain --watch-dir, got: {help_text}"
+    );
+    assert!(
+        help_text.contains("max-agents"),
+        "Help text should contain --max-agents, got: {help_text}"
+    );
+    assert!(
+        help_text.contains("no-splash"),
+        "Help text should contain --no-splash, got: {help_text}"
+    );
+    assert!(
+        help_text.contains("debug"),
+        "Help text should contain --debug, got: {help_text}"
+    );
+}
+
+#[test]
+fn test_cli_max_agents_valid() {
+    use clap::Parser;
+    let result = CliArgs::try_parse_from(["office-minions", "--max-agents", "16"]);
+    assert!(
+        result.is_ok(),
+        "--max-agents 16 should be valid (max allowed), got: {:?}",
+        result.err()
+    );
+    let args = result.unwrap();
+    assert_eq!(args.max_agents, 16);
+}
+
+#[test]
+fn test_cli_max_agents_too_large() {
+    use clap::Parser;
+    let result = CliArgs::try_parse_from(["office-minions", "--max-agents", "17"]);
+    assert!(
+        result.is_err(),
+        "--max-agents 17 should be rejected (exceeds range 1..=16)"
+    );
+}
+
+#[test]
+fn test_cli_max_agents_zero() {
+    use clap::Parser;
+    let result = CliArgs::try_parse_from(["office-minions", "--max-agents", "0"]);
+    assert!(
+        result.is_err(),
+        "--max-agents 0 should be rejected (minimum is 1)"
+    );
+}
+
+#[test]
+fn test_cli_min_max_agents_valid() {
+    use clap::Parser;
+    let result = CliArgs::try_parse_from(["office-minions", "--max-agents", "1"]);
+    assert!(
+        result.is_ok(),
+        "--max-agents 1 should be valid (minimum allowed)"
+    );
+}
+
+#[test]
+fn test_appconfig_default() {
+    let config = AppConfig::default();
+    assert!(config.watch_dir.is_none(), "Default watch_dir should be None");
+    assert!(!config.no_splash, "Default no_splash should be false");
+    assert_eq!(config.max_agents, 8, "Default max_agents should be 8");
+    assert!(!config.debug, "Default debug should be false");
+}
+
+#[test]
+fn test_app_new_no_splash_starts_in_office() {
+    let config = AppConfig {
+        no_splash: true,
+        debug: true, // also enable debug so we don't start real watcher
+        ..AppConfig::default()
+    };
+    let app = App::new(config);
+    assert!(
+        matches!(app.state, AppState::Office),
+        "App::new with no_splash=true should start in Office state, got: {:?}",
+        app.state
+    );
+}
+
+#[test]
+fn test_app_new_debug_has_agents() {
+    let config = AppConfig {
+        debug: true,
+        ..AppConfig::default()
+    };
+    let app = App::new(config);
+    assert!(
+        !app.agents.is_empty(),
+        "App::new with debug=true should produce demo agents, got empty agents vec"
+    );
+}
+
+#[test]
+fn test_app_new_default_config_splash_state() {
+    let app = App::new(AppConfig::default());
+    assert!(
+        matches!(app.state, AppState::Splash { .. }),
+        "App::new(AppConfig::default()) should start in Splash state"
+    );
+}
+
+#[test]
+fn test_app_default_delegates_to_new() {
+    // App::default() should behave the same as App::new(AppConfig::default())
+    let app = App::default();
+    assert!(
+        matches!(app.state, AppState::Splash { .. }),
+        "App::default() should start in Splash state (delegates to App::new(AppConfig::default()))"
+    );
+}
+
 #[test]
 fn test_bubble_reset_on_activity_change() {
     // Agent with Coding activity and bubble_ticks=10
     // Advance mock_tick to a point that triggers transition to a different activity
-    // Then call tick() and verify bubble_ticks resets to BUBBLE_TICKS and text changed
+    // Then call tick() and verify bubble_ticks resets to BUBBLE_TICKS and text changed.
+    // advance_mock_events runs when config.debug=true (runtime flag, not compile-time).
     let mut agent = AgentState::new("reset-test".to_string(), AgentStatus::Working);
     agent.activity = ToolActivity::Coding;
     agent.bubble_text = Some("old text".to_string());
@@ -539,6 +686,7 @@ fn test_bubble_reset_on_activity_change() {
     agent.mock_tick = 19; // next advance_mock_events call: mock_tick becomes 20 → Reading
 
     let mut app = make_office_app(vec![agent]);
+    app.config.debug = true; // Enable mock event advancement
     // The tick() call will: run bubble timer (10→9), run blink, then run advance_mock_events
     // advance_mock_events: mock_tick 19→20 → Reading → sets new bubble
     app.tick();
