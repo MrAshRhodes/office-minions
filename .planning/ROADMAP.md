@@ -92,7 +92,7 @@ Plans:
   2. The binary runs correctly on both macOS (primary) and a Linux environment
   3. Running `office-minions --help` prints a readable usage message including the `--watch-dir` flag
   4. Passing `--watch-dir /custom/path` causes the binary to monitor that directory instead of `~/.claude/projects/`
-**Plans:** 1/3 plans executed
+**Plans:** 2/3 plans executed
 
 Plans:
 - [ ] 05-01-PLAN.md — CLI argument parsing (clap derive), AppConfig struct, App::new(config) refactor, --debug runtime flag
@@ -110,4 +110,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 2. Office Rendering and Static Agents | 2/2 | Complete   | 2026-03-12 |
 | 3. Animation and State Machine | 2/2 | Complete   | 2026-03-13 |
 | 4. Live JSONL Integration | 3/3 | Complete   | 2026-03-13 |
-| 5. Polish and Distribution | 1/3 | In Progress|  |
+| 5. Polish and Distribution | 2/3 | In Progress|  |

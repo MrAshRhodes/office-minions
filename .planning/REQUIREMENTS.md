@@ -40,7 +40,7 @@
 
 - [x] **DIST-01**: Installable via `cargo install` as a single native binary
 - [x] **DIST-02**: Works on macOS (primary) and Linux (secondary)
-- [ ] **DIST-03**: CLI with `--help` flag and optional `--watch-dir` override
+- [x] **DIST-03**: CLI with `--help` flag and optional `--watch-dir` override
 
 ## v2 Requirements
 
@@ -98,7 +98,7 @@
 | TUI-04 | Phase 1 | Complete |
 | DIST-01 | Phase 5 | Complete |
 | DIST-02 | Phase 5 | Complete |
-| DIST-03 | Phase 5 | Pending |
+| DIST-03 | Phase 5 | Complete |
 
 **Coverage:**
 - v1 requirements: 22 total
