@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Phase 5 context gathered
-last_updated: "2026-03-13T08:19:21.201Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-03-13T08:37:13.931Z"
 last_activity: 2026-03-12 — Plan 02 executed (visual renderers, human approved)
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 9
-  completed_plans: 9
+  total_plans: 12
+  completed_plans: 10
   percent: 100
 ---
 
@@ -58,6 +58,7 @@ Progress: [██████████] 100%
 | Phase 04-live-jsonl-integration P02 | 15 | 1 tasks | 4 files |
 | Phase 04-live-jsonl-integration P01 | 15 | 1 tasks | 4 files |
 | Phase 04-live-jsonl-integration P03 | 30 | 1 tasks | 3 files |
+| Phase 05-polish-and-distribution P02 | 10 | 1 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -103,6 +104,8 @@ Recent decisions affecting current work:
 - [Phase 04-03]: advance_mock_events skips JSONL-tracked agents (jsonl_path.is_some()) — real activity must not be overridden by debug mock cycle
 - [Phase 04-03]: from_session persona derived from base_name before prefix/suffix — consistent sprite per project regardless of session count
 - [Phase 04-03]: Watcher drain before idle_ticks increment in tick() — prevents ticking as idle immediately after real JSONL activity
+- [Phase 05-polish-and-distribution]: README omits screenshot (placeholder note) — tool must be stable before capturing
+- [Phase 05-polish-and-distribution]: README documents requires a true-color terminal to address known macOS Terminal.app RGB artifact issue
 
 ### Pending Todos
 
@@ -118,6 +121,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-03-13T08:19:21.197Z
-Stopped at: Phase 5 context gathered
-Resume file: .planning/phases/05-polish-and-distribution/05-CONTEXT.md
+Last session: 2026-03-13T08:37:13.928Z
+Stopped at: Completed 05-02-PLAN.md
+Resume file: None
