@@ -68,6 +68,10 @@ fn test_idle_timeout_dims_agent() {
     agent.status = AgentStatus::Working;
     // Set idle_ticks to threshold - 1 so next tick crosses the boundary
     agent.idle_ticks = IDLE_TIMEOUT_TICKS - 1;
+    // In debug builds, keep mock_tick in the Coding range so advance_mock_events
+    // does not independently trigger a transition (we want the inactivity timeout to).
+    #[cfg(debug_assertions)]
+    { agent.mock_tick = 45; }
 
     let mut app = make_office_app(vec![agent]);
     app.tick();
@@ -96,6 +100,10 @@ fn test_idle_timeout_does_not_fire_early() {
     agent.activity = ToolActivity::Coding;
     agent.status = AgentStatus::Working;
     agent.idle_ticks = IDLE_TIMEOUT_TICKS - 2;
+    // In debug builds, keep mock_tick in the Coding range (35..=59) so
+    // advance_mock_events does not override the activity before we can assert.
+    #[cfg(debug_assertions)]
+    { agent.mock_tick = 45; }
 
     let mut app = make_office_app(vec![agent]);
     app.tick();
@@ -160,7 +168,7 @@ fn test_desk_overflow_eviction() {
         r#"{"type":"assistant","cwd":"/projects/newcomer","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}"#,
     );
 
-    let mut agents: Vec<AgentState> = (0..MAX_AGENTS)
+    let agents: Vec<AgentState> = (0..MAX_AGENTS)
         .map(|i| {
             let info = fake_session(&format!("proj-{i}"), false);
             let mut a = AgentState::from_session(&info, None);

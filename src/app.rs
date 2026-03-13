@@ -1,8 +1,12 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use crossterm::event::{self, Event};
 
 use crate::events;
+use crate::jsonl::{self, SessionInfo};
+use crate::watcher;
 
 // ---------------------------------------------------------------------------
 // Phrase tables for speech bubbles
@@ -21,6 +25,13 @@ pub const SIM_TICK: Duration = Duration::from_millis(100);
 const SPLASH_DURATION: Duration = Duration::from_millis(750);
 /// Ticks a speech bubble remains visible (3.5 seconds at 10Hz)
 pub const BUBBLE_TICKS: u8 = 35;
+
+/// Ticks until agent dims to Idle (~60 seconds at 10Hz = 600 ticks)
+pub const IDLE_TIMEOUT_TICKS: u32 = 600;
+/// Ticks until agent is removed (~5 minutes at 10Hz = 3000 ticks)
+pub const REMOVAL_TIMEOUT_TICKS: u32 = 3000;
+/// Maximum agents in the office (8 desk slots)
+pub const MAX_AGENTS: usize = 8;
 
 /// The visual state of the application
 #[derive(Debug)]
@@ -46,7 +57,7 @@ pub enum AgentStatus {
 
 /// Fine-grained tool activity for an agent — drives pose selection and status.
 ///
-/// `status` is the coarse visual state (used by tint/status_style).
+/// `status` is the coarse visual state (used by tinting/status_style).
 /// `activity` is the finer state that selects which pose sprite to display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ToolActivity {
@@ -103,6 +114,12 @@ pub struct AgentState {
     pub blink_offset: u8,
     /// Whether the agent is currently blinking (eyes closed)
     pub is_blinking: bool,
+    /// Path to the JSONL file for this agent session (None for debug demo agents)
+    pub jsonl_path: Option<PathBuf>,
+    /// Ticks since last JSONL activity (for inactivity timeout)
+    pub idle_ticks: u32,
+    /// Whether this agent was discovered from a subagent JSONL
+    pub is_subagent: bool,
     /// Debug: mock event tick counter (only compiled in debug builds)
     #[cfg(debug_assertions)]
     pub mock_tick: u16,
@@ -131,6 +148,48 @@ impl AgentState {
             bubble_ticks: 0,
             blink_offset,
             is_blinking: false,
+            jsonl_path: None,
+            idle_ticks: 0,
+            is_subagent: false,
+            #[cfg(debug_assertions)]
+            mock_tick: 0,
+        }
+    }
+
+    /// Construct an AgentState from a discovered JSONL session.
+    ///
+    /// - If `info.is_subagent`, the project_name is prefixed with "sub:"
+    /// - If `suffix` is Some(N), "#N" is appended to the name (dedup for same project)
+    /// - persona is derived from the base project_name (before suffix) for consistency
+    pub fn from_session(info: &SessionInfo, suffix: Option<usize>) -> AgentState {
+        let base_name = info.project_name.clone();
+        let persona = Self::persona_from_name(&base_name);
+        let blink_offset = Self::blink_offset_from_name(&base_name);
+
+        let project_name = {
+            let mut n = if info.is_subagent {
+                format!("sub:{base_name}")
+            } else {
+                base_name.clone()
+            };
+            if let Some(s) = suffix {
+                n.push_str(&format!("#{s}"));
+            }
+            n
+        };
+
+        AgentState {
+            project_name,
+            status: AgentStatus::Idle,
+            persona,
+            activity: ToolActivity::Idle,
+            bubble_text: None,
+            bubble_ticks: 0,
+            blink_offset,
+            is_blinking: false,
+            jsonl_path: Some(info.jsonl_path.clone()),
+            idle_ticks: 0,
+            is_subagent: info.is_subagent,
             #[cfg(debug_assertions)]
             mock_tick: 0,
         }
@@ -195,12 +254,20 @@ pub struct App {
     pub agents: Vec<AgentState>,
     /// Simulation tick counter (wrapping u8, drives blink cycle)
     pub tick_counter: u8,
+    /// Filesystem watcher guard — kept alive to maintain watching
+    pub _watcher: Option<watcher::WatcherGuard>,
+    /// Receiver for filtered .jsonl file change paths
+    pub fs_rx: Option<std::sync::mpsc::Receiver<PathBuf>>,
+    /// Byte offsets for incremental JSONL reading
+    pub file_offsets: HashMap<PathBuf, u64>,
+    /// Project name occurrence counter for suffix assignment
+    pub name_counts: HashMap<String, usize>,
 }
 
 impl Default for App {
     fn default() -> Self {
         #[cfg(debug_assertions)]
-        let agents = {
+        let (agents, watcher_guard, fs_rx, file_offsets, name_counts) = {
             let mut v = vec![
                 AgentState::new("vibe-agent".to_string(), AgentStatus::Idle),
                 AgentState::new("pixel-art".to_string(), AgentStatus::Working),
@@ -210,10 +277,54 @@ impl Default for App {
             v[0].mock_tick = 0;
             v[1].mock_tick = 37; // ~1/3 of 110-tick cycle
             v[2].mock_tick = 73; // ~2/3 of 110-tick cycle
-            v
+            (v, None, None, HashMap::new(), HashMap::new())
         };
+
         #[cfg(not(debug_assertions))]
-        let agents = Vec::new();
+        let (agents, watcher_guard, fs_rx, file_offsets, name_counts) = {
+            let home = std::env::var("HOME").unwrap_or_default();
+            let watch_dir = PathBuf::from(&home).join(".claude").join("projects");
+
+            // Startup scan: find sessions active in the last 5 minutes
+            let sessions = jsonl::scan_claude_projects(&watch_dir, Duration::from_secs(300));
+
+            // Build agents with dedup suffixes
+            let mut name_counts: HashMap<String, usize> = HashMap::new();
+            let mut agents = Vec::new();
+            for info in &sessions {
+                let count = name_counts.entry(info.project_name.clone()).or_insert(0);
+                *count += 1;
+                let suffix = if *count > 1 { Some(*count) } else { None };
+                agents.push(AgentState::from_session(info, suffix));
+            }
+
+            // Read initial state from each JSONL (find last tool event)
+            let mut file_offsets: HashMap<PathBuf, u64> = HashMap::new();
+            for agent in &mut agents {
+                if let Some(path) = &agent.jsonl_path.clone() {
+                    if let Ok(lines) = jsonl::read_new_lines(path, &mut file_offsets) {
+                        // Process lines to find last tool event (scan in reverse)
+                        for line in lines.iter().rev() {
+                            if let Some((activity, bubble)) = jsonl::parse_tool_event(line) {
+                                agent.activity = activity;
+                                agent.status = activity.to_status();
+                                agent.bubble_text = Some(bubble);
+                                agent.bubble_ticks = BUBBLE_TICKS;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Start watcher — silent fallback if it fails (no live updates)
+            let (watcher_guard, rx) = match watcher::spawn_watcher(&watch_dir) {
+                Ok((g, r)) => (Some(g), Some(r)),
+                Err(_) => (None, None),
+            };
+
+            (agents, watcher_guard, rx, file_offsets, name_counts)
+        };
 
         Self {
             state: AppState::Splash {
@@ -222,6 +333,10 @@ impl Default for App {
             should_quit: false,
             agents,
             tick_counter: 0,
+            _watcher: watcher_guard,
+            fs_rx,
+            file_offsets,
+            name_counts,
         }
     }
 }
@@ -234,6 +349,99 @@ impl App {
             should_quit: false,
             agents: Vec::new(),
             tick_counter: 0,
+            _watcher: None,
+            fs_rx: None,
+            file_offsets: HashMap::new(),
+            name_counts: HashMap::new(),
+        }
+    }
+
+    /// Handle a filesystem event for a changed JSONL file.
+    ///
+    /// If the path matches an existing agent's `jsonl_path`, reads new lines and
+    /// updates the agent's activity with the latest tool event.
+    ///
+    /// If the path is unknown, creates a new agent. If the office is full
+    /// (MAX_AGENTS), the longest-idle agent is evicted first.
+    pub fn handle_fs_event(&mut self, path: PathBuf) {
+        // Read new lines from the changed file
+        let lines = match jsonl::read_new_lines(&path, &mut self.file_offsets) {
+            Ok(l) => l,
+            Err(_) => return,
+        };
+
+        // Find existing agent for this path
+        let agent_idx = self
+            .agents
+            .iter()
+            .position(|a| a.jsonl_path.as_deref() == Some(path.as_path()));
+
+        if let Some(idx) = agent_idx {
+            // Update existing agent with latest tool event
+            for line in lines.iter().rev() {
+                if let Some((activity, bubble)) = jsonl::parse_tool_event(line) {
+                    let agent = &mut self.agents[idx];
+                    if activity != agent.activity {
+                        agent.activity = activity;
+                        agent.status = activity.to_status();
+                    }
+                    agent.bubble_text = Some(bubble);
+                    agent.bubble_ticks = BUBBLE_TICKS;
+                    agent.idle_ticks = 0; // Reset inactivity counter
+                    break;
+                }
+            }
+        } else {
+            // New agent discovered — extract project name from JSONL cwd field
+            let project_name = lines
+                .iter()
+                .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+                .find_map(|v| v["cwd"].as_str().map(|s| jsonl::project_name_from_cwd(s)))
+                .unwrap_or_else(|| "unknown".to_string());
+
+            let is_subagent = jsonl::is_subagent_path(&path);
+
+            // Handle desk overflow: evict longest-idle agent if at capacity
+            if self.agents.len() >= MAX_AGENTS {
+                if let Some(evict_idx) = self
+                    .agents
+                    .iter()
+                    .enumerate()
+                    .max_by_key(|(_, a)| a.idle_ticks)
+                    .map(|(i, _)| i)
+                {
+                    self.agents.remove(evict_idx);
+                }
+            }
+
+            // Build name with dedup suffix
+            let count = self
+                .name_counts
+                .entry(project_name.clone())
+                .or_insert(0);
+            *count += 1;
+            let suffix = if *count > 1 { Some(*count) } else { None };
+
+            let info = SessionInfo {
+                jsonl_path: path.clone(),
+                project_name,
+                is_subagent,
+                last_modified: std::time::SystemTime::now(),
+            };
+            let mut agent = AgentState::from_session(&info, suffix);
+
+            // Set initial state from the lines just read
+            for line in lines.iter().rev() {
+                if let Some((activity, bubble)) = jsonl::parse_tool_event(line) {
+                    agent.activity = activity;
+                    agent.status = activity.to_status();
+                    agent.bubble_text = Some(bubble);
+                    agent.bubble_ticks = BUBBLE_TICKS;
+                    break;
+                }
+            }
+
+            self.agents.push(agent);
         }
     }
 
@@ -287,6 +495,11 @@ impl App {
     #[cfg(debug_assertions)]
     fn advance_mock_events(&mut self) {
         for agent in &mut self.agents {
+            // Only advance mock events for debug demo agents (no jsonl_path).
+            // JSONL-tracked agents get their activity from real filesystem events.
+            if agent.jsonl_path.is_some() {
+                continue;
+            }
             agent.mock_tick = agent.mock_tick.wrapping_add(1);
             let new_activity = match agent.mock_tick % 110 {
                 0..=19 => ToolActivity::Idle,
@@ -300,7 +513,9 @@ impl App {
             if new_activity != agent.activity {
                 agent.activity = new_activity;
                 agent.status = new_activity.to_status();
-                if let Some(phrase) = select_phrase(&new_activity, agent.persona, self.tick_counter) {
+                if let Some(phrase) =
+                    select_phrase(&new_activity, agent.persona, self.tick_counter)
+                {
                     agent.bubble_text = Some(phrase);
                     agent.bubble_ticks = BUBBLE_TICKS;
                 }
@@ -315,8 +530,14 @@ impl App {
     }
 
     /// Advance simulation state by one tick.
-    /// Transitions Splash -> Office after SPLASH_DURATION.
-    /// Advances the blink cycle for each agent during Office state.
+    ///
+    /// 1. Transitions Splash -> Office after SPLASH_DURATION.
+    /// 2. During Office state:
+    ///    a. Drains filesystem watcher events and calls handle_fs_event for each.
+    ///    b. Increments idle_ticks for JSONL-tracked agents; dims to Idle at threshold.
+    ///    c. Removes agents silent for REMOVAL_TIMEOUT_TICKS.
+    ///    d. Advances blink cycle and bubble timers for all agents.
+    ///    e. In debug builds, advances mock events.
     pub fn tick(&mut self) {
         if let AppState::Splash { started } = &self.state {
             if started.elapsed() >= SPLASH_DURATION {
@@ -324,8 +545,49 @@ impl App {
             }
         }
 
-        // Blink cycle and bubble timer: runs only during Office state
+        // Blink cycle, bubble timers, and live-update logic: Office state only
         if let AppState::Office = &self.state {
+            // Drain filesystem watcher events
+            // Collect paths first to avoid holding a borrow on self
+            let changed_paths: Vec<PathBuf> = if let Some(rx) = &self.fs_rx {
+                let mut paths = Vec::new();
+                while let Ok(path) = rx.try_recv() {
+                    paths.push(path);
+                }
+                // Deduplicate: watcher may fire multiple events for the same file
+                paths.sort();
+                paths.dedup();
+                paths
+            } else {
+                Vec::new()
+            };
+
+            for path in changed_paths {
+                self.handle_fs_event(path);
+            }
+
+            // Inactivity timeout management (JSONL-tracked agents only)
+            for agent in &mut self.agents {
+                if agent.jsonl_path.is_some() {
+                    agent.idle_ticks = agent.idle_ticks.saturating_add(1);
+                    // Dim to Idle after IDLE_TIMEOUT_TICKS
+                    if agent.idle_ticks >= IDLE_TIMEOUT_TICKS
+                        && agent.activity != ToolActivity::Idle
+                    {
+                        agent.activity = ToolActivity::Idle;
+                        agent.status = AgentStatus::Idle;
+                        agent.bubble_text = None;
+                        agent.bubble_ticks = 0;
+                    }
+                }
+            }
+
+            // Remove agents that have been silent for REMOVAL_TIMEOUT_TICKS
+            // Agents without jsonl_path are debug demo agents — never removed.
+            self.agents
+                .retain(|a| a.jsonl_path.is_none() || a.idle_ticks < REMOVAL_TIMEOUT_TICKS);
+
+            // Bubble timer countdown and blink cycle
             for agent in &mut self.agents {
                 // Bubble timer countdown
                 if agent.bubble_ticks > 0 {

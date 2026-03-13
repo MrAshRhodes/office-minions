@@ -282,6 +282,10 @@ fn test_widget_large_area_office_state_shows_office() {
         should_quit: false,
         agents: vec![],
         tick_counter: 0,
+        _watcher: None,
+        fs_rx: None,
+        file_offsets: std::collections::HashMap::new(),
+        name_counts: std::collections::HashMap::new(),
     };
     let widget: &App = &app;
     widget.render(*buf.area(), &mut buf);
