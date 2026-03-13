@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Phase 4 context gathered
-last_updated: "2026-03-13T07:20:57.315Z"
+stopped_at: Completed 04-live-jsonl-integration/04-02-PLAN.md
+last_updated: "2026-03-13T07:44:06.078Z"
 last_activity: 2026-03-12 — Plan 02 executed (visual renderers, human approved)
 progress:
   total_phases: 5
   completed_phases: 3
-  total_plans: 6
-  completed_plans: 6
+  total_plans: 9
+  completed_plans: 8
   percent: 100
 ---
 
@@ -55,6 +55,8 @@ Progress: [██████████] 100%
 | Phase 02-office-rendering-and-static-agents P02 | 30 | 2 tasks | 4 files |
 | Phase 03-animation-and-state-machine P01 | 6 | 2 tasks | 5 files |
 | Phase 03-animation-and-state-machine P02 | 25 | 3 tasks | 4 files |
+| Phase 04-live-jsonl-integration P02 | 15 | 1 tasks | 4 files |
+| Phase 04-live-jsonl-integration P01 | 15 | 1 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -91,6 +93,9 @@ Recent decisions affecting current work:
 - [Phase 03-01]: AgentState::new() constructor is canonical for AgentState construction — never use struct literals in tests
 - [Phase 03-02]: Speech bubble renders below sprite with upward tail when top-row agents have no headroom above (sprite_y - 3 < WALL_ROWS)
 - [Phase 03-02]: SPRITE_HEIGHT=5 const added for explicit below-sprite offset calculation in render_speech_bubble
+- [Phase 04-02]: Box<dyn Watcher+Send> for WatcherGuard enables PollWatcher fallback without enum dispatch at call sites
+- [Phase 04-02]: Accept EventKind::Any|Create|Modify in watcher filter — macOS FSEvents coalesces events; narrower filter drops appends
+- [Phase 04-02]: Pre-filter .jsonl in background thread not in App::tick() — keeps consumer hot loop free of EventKind matching
 
 ### Pending Todos
 
@@ -104,6 +109,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-03-13T07:20:57.312Z
-Stopped at: Phase 4 context gathered
-Resume file: .planning/phases/04-live-jsonl-integration/04-CONTEXT.md
+Last session: 2026-03-13T07:43:58.025Z
+Stopped at: Completed 04-live-jsonl-integration/04-02-PLAN.md
+Resume file: None

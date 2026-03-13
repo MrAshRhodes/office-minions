@@ -19,7 +19,7 @@
 - [x] **AGENT-02**: Agents rendered as 5x5 medium sprites at assigned desk positions
 - [x] **AGENT-03**: Each agent displays identification label (truncated project directory or session ID)
 - [x] **AGENT-04**: Agent status is color-coded (idle=dim white, working=green, waiting=yellow, error=red)
-- [ ] **AGENT-05**: New agents appear when new JSONL files are discovered; agents marked idle/gone when sessions end
+- [x] **AGENT-05**: New agents appear when new JSONL files are discovered; agents marked idle/gone when sessions end
 - [x] **AGENT-06**: 3-6 persona variants assigned by session hash for visual variety
 
 ### Animation & Activity
@@ -86,7 +86,7 @@
 | AGENT-02 | Phase 2 | Complete |
 | AGENT-03 | Phase 2 | Complete |
 | AGENT-04 | Phase 2 | Complete |
-| AGENT-05 | Phase 4 | Pending |
+| AGENT-05 | Phase 4 | Complete |
 | AGENT-06 | Phase 2 | Complete |
 | ANIM-01 | Phase 3 | Complete |
 | ANIM-02 | Phase 3 | Complete |
