@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Office Rendering and Static Agents** - Charming pixel-art office with sprite characters at desks, all visual primitives validated (completed 2026-03-12)
 - [x] **Phase 3: Animation and State Machine** - Agents animate with activity-mapped poses and speech bubbles driven by mock events (completed 2026-03-13)
 - [x] **Phase 4: Live JSONL Integration** - Real Claude Code sessions discovered and displayed; product is genuinely useful (completed 2026-03-13)
-- [ ] **Phase 5: Polish and Distribution** - Installable binary with CLI flags and polished entry/exit animations
+- [x] **Phase 5: Polish and Distribution** - Installable binary with CLI flags and polished entry/exit animations (completed 2026-03-13)
 
 ## Phase Details
 
@@ -92,7 +92,7 @@ Plans:
   2. The binary runs correctly on both macOS (primary) and a Linux environment
   3. Running `office-minions --help` prints a readable usage message including the `--watch-dir` flag
   4. Passing `--watch-dir /custom/path` causes the binary to monitor that directory instead of `~/.claude/projects/`
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [ ] 05-01-PLAN.md — CLI argument parsing (clap derive), AppConfig struct, App::new(config) refactor, --debug runtime flag
@@ -110,4 +110,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 2. Office Rendering and Static Agents | 2/2 | Complete   | 2026-03-12 |
 | 3. Animation and State Machine | 2/2 | Complete   | 2026-03-13 |
 | 4. Live JSONL Integration | 3/3 | Complete   | 2026-03-13 |
-| 5. Polish and Distribution | 2/3 | In Progress|  |
+| 5. Polish and Distribution | 3/3 | Complete   | 2026-03-13 |

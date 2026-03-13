@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Completed 05-polish-and-distribution/05-01-PLAN.md
-last_updated: "2026-03-13T08:43:06.662Z"
-last_activity: 2026-03-12 — Plan 02 executed (visual renderers, human approved)
+stopped_at: Checkpoint reached in 05-polish-and-distribution/05-03-PLAN.md (Task 3: human-verify)
+last_updated: "2026-03-13T09:30:00.000Z"
+last_activity: 2026-03-13 — Plan 03 animated: fade-in/fade-out, flash, SplashFade implemented
 progress:
   total_phases: 5
   completed_phases: 4
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-03-12)
 
 ## Current Position
 
-Phase: 1 of 5 (Scaffold and Event Loop) — COMPLETE
-Plan: 2 of 2 in phase 1
-Status: Phase 1 complete — ready for Phase 2
-Last activity: 2026-03-12 — Plan 02 executed (visual renderers, human approved)
+Phase: 5 of 5 (Polish and Distribution) — IN PROGRESS
+Plan: 3 of 3 in phase 5 (awaiting human-verify checkpoint at Task 3)
+Status: Tasks 1 and 2 complete; awaiting human visual approval of animations
+Last activity: 2026-03-13 — Plan 03 automated tasks complete; animations implemented
 
-Progress: [██████████] 100%
+Progress: [██████████] ~97% (pending human-verify checkpoint)
 
 ## Performance Metrics
 
@@ -60,6 +60,7 @@ Progress: [██████████] 100%
 | Phase 04-live-jsonl-integration P03 | 30 | 1 tasks | 3 files |
 | Phase 05-polish-and-distribution P02 | 10 | 1 tasks | 4 files |
 | Phase 05-polish-and-distribution P01 | 6 | 1 tasks | 6 files |
+| Phase 05-polish-and-distribution P03 | 30 | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -110,6 +111,10 @@ Recent decisions affecting current work:
 - [Phase 05-01]: CliArgs placed in app.rs (not main.rs) for integration test access via office_minions::app::CliArgs
 - [Phase 05-01]: Runtime config.debug flag replaces all #[cfg(debug_assertions)] gates — --debug works in release builds
 - [Phase 05-01]: AppConfig struct separates CLI parsing from App construction; App::new(config) replaces App::default() as primary constructor
+- [Phase 05-03]: fade_progress is f32 (0.0..=1.0): enables future sub-tick interpolation; FADE_TICKS=10 (1s at 10Hz)
+- [Phase 05-03]: SplashFade as intermediate AppState: 500ms DIM overlay avoids hard-cut transition from splash to office
+- [Phase 05-03]: Deferred removal pattern: set fading_out=true at REMOVAL_TIMEOUT_TICKS, retain() removes when fade_progress==0.0
+- [Phase 05-03]: apply_status_tint extended with fade_progress/flash_ticks params; flash removes DIM and adds BOLD for both Idle and Working agents
 
 ### Pending Todos
 
