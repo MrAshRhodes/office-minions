@@ -384,3 +384,62 @@ fn test_blink_only_in_office_state() {
         "tick_counter should stay 0 during Splash state"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Phase 3 Plan 02: Bubble timer tests (Task 1)
+// ---------------------------------------------------------------------------
+
+use office_minions::app::BUBBLE_TICKS;
+
+#[test]
+fn test_bubble_timer_countdown() {
+    // Agent with bubble_ticks=5; call tick() once; bubble_ticks becomes 4
+    let mut agent = AgentState::new("timer-test".to_string(), AgentStatus::Working);
+    agent.bubble_text = Some("test".to_string());
+    agent.bubble_ticks = 5;
+
+    let mut app = make_office_app(vec![agent]);
+    app.tick();
+    assert_eq!(
+        app.agents[0].bubble_ticks, 4,
+        "bubble_ticks should decrement from 5 to 4 after one tick"
+    );
+    assert!(
+        app.agents[0].bubble_text.is_some(),
+        "bubble_text should still be Some when ticks > 0"
+    );
+}
+
+#[test]
+fn test_bubble_auto_clear() {
+    // Agent with bubble_ticks=1 and bubble_text=Some("hi"); call tick(); ticks->0 and text->None
+    let mut agent = AgentState::new("auto-clear".to_string(), AgentStatus::Working);
+    agent.bubble_text = Some("hi".to_string());
+    agent.bubble_ticks = 1;
+
+    let mut app = make_office_app(vec![agent]);
+    app.tick();
+    assert_eq!(
+        app.agents[0].bubble_ticks, 0,
+        "bubble_ticks should become 0 after ticking from 1"
+    );
+    assert!(
+        app.agents[0].bubble_text.is_none(),
+        "bubble_text should be cleared (None) when ticks reach 0"
+    );
+}
+
+#[test]
+fn test_bubble_no_countdown_when_ticks_zero() {
+    // Agent with bubble_ticks=0; tick should not underflow
+    let mut agent = AgentState::new("no-underflow".to_string(), AgentStatus::Idle);
+    agent.bubble_text = None;
+    agent.bubble_ticks = 0;
+
+    let mut app = make_office_app(vec![agent]);
+    app.tick();
+    assert_eq!(
+        app.agents[0].bubble_ticks, 0,
+        "bubble_ticks should remain 0 when already 0 (no underflow)"
+    );
+}
