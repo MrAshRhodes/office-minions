@@ -15,7 +15,7 @@
 
 ### Agent Discovery
 
-- [ ] **AGENT-01**: Auto-discovers Claude Code agents by scanning `~/.claude/projects/` for JSONL transcript files
+- [x] **AGENT-01**: Auto-discovers Claude Code agents by scanning `~/.claude/projects/` for JSONL transcript files
 - [x] **AGENT-02**: Agents rendered as 5x5 medium sprites at assigned desk positions
 - [x] **AGENT-03**: Each agent displays identification label (truncated project directory or session ID)
 - [x] **AGENT-04**: Agent status is color-coded (idle=dim white, working=green, waiting=yellow, error=red)
@@ -33,7 +33,7 @@
 
 - [x] **TUI-01**: User can quit with `q` or `Ctrl+C` with clean terminal restoration (raw mode + alternate screen cleanup)
 - [x] **TUI-02**: Status bar at bottom shows agent list, states, and keyboard shortcut hints
-- [ ] **TUI-03**: Starts without configuration — auto-discovers agents, no config file required
+- [x] **TUI-03**: Starts without configuration — auto-discovers agents, no config file required
 - [x] **TUI-04**: Panic hook installed for terminal cleanup on crash
 
 ### Distribution
@@ -82,7 +82,7 @@
 | OFFICE-03 | Phase 1 | Complete |
 | OFFICE-04 | Phase 1 | Complete |
 | OFFICE-05 | Phase 1 | Complete |
-| AGENT-01 | Phase 4 | Pending |
+| AGENT-01 | Phase 4 | Complete |
 | AGENT-02 | Phase 2 | Complete |
 | AGENT-03 | Phase 2 | Complete |
 | AGENT-04 | Phase 2 | Complete |
@@ -94,7 +94,7 @@
 | ANIM-04 | Phase 3 | Complete |
 | TUI-01 | Phase 1 | Complete |
 | TUI-02 | Phase 2 | Complete |
-| TUI-03 | Phase 4 | Pending |
+| TUI-03 | Phase 4 | Complete |
 | TUI-04 | Phase 1 | Complete |
 | DIST-01 | Phase 5 | Pending |
 | DIST-02 | Phase 5 | Pending |

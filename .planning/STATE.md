@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Completed 04-live-jsonl-integration/04-02-PLAN.md
-last_updated: "2026-03-13T07:44:06.078Z"
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-03-13T07:44:17.824Z"
 last_activity: 2026-03-12 — Plan 02 executed (visual renderers, human approved)
 progress:
   total_phases: 5
@@ -96,6 +96,9 @@ Recent decisions affecting current work:
 - [Phase 04-02]: Box<dyn Watcher+Send> for WatcherGuard enables PollWatcher fallback without enum dispatch at call sites
 - [Phase 04-02]: Accept EventKind::Any|Create|Modify in watcher filter — macOS FSEvents coalesces events; narrower filter drops appends
 - [Phase 04-02]: Pre-filter .jsonl in background thread not in App::tick() — keeps consumer hot loop free of EventKind matching
+- [Phase 04-01]: serde_json::Value for JSONL parsing — avoids struct maintenance as Claude Code schema evolves
+- [Phase 04-01]: File path as primary agent identity key, not sessionId — parent and subagent share sessionId (Pitfall 5)
+- [Phase 04-01]: project_name_from_cwd reads cwd JSONL field, not encoded directory name — unambiguous last-segment extraction (Pitfall 4)
 
 ### Pending Todos
 
@@ -109,6 +112,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-03-13T07:43:58.025Z
-Stopped at: Completed 04-live-jsonl-integration/04-02-PLAN.md
+Last session: 2026-03-13T07:44:17.821Z
+Stopped at: Completed 04-01-PLAN.md
 Resume file: None
