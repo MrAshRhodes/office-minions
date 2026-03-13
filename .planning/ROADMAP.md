@@ -64,8 +64,8 @@ Plans:
 **Plans:** 2/2 plans complete
 
 Plans:
-- [ ] 03-01-PLAN.md — FSM data model (ToolActivity enum), pose sprite arrays (6 personas x 3 poses + blink variants), blink cycle
-- [ ] 03-02-PLAN.md — Speech bubble rendering, bubble timers, mock event system, phrase selection, and visual approval
+- [x] 03-01-PLAN.md — FSM data model (ToolActivity enum), pose sprite arrays (6 personas x 3 poses + blink variants), blink cycle
+- [x] 03-02-PLAN.md — Speech bubble rendering, bubble timers, mock event system, phrase selection, and visual approval
 
 ### Phase 4: Live JSONL Integration
 **Goal**: The product becomes genuinely useful — real Claude Code agents discovered automatically, activity reflected live from JSONL transcript files, agents appear and disappear as sessions start and end
@@ -76,7 +76,12 @@ Plans:
   2. When a Claude Code agent changes activity (e.g., starts writing a file, runs a bash command), the corresponding sprite updates its pose and speech bubble within a few seconds
   3. Starting a new Claude Code session in another terminal causes a new agent to appear in the office
   4. When a Claude Code session ends, the corresponding agent is marked as idle or removed from the office
-**Plans**: TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 04-01-PLAN.md — JSONL parsing module: scanning, incremental reading, tool-to-activity mapping, unit tests
+- [ ] 04-02-PLAN.md — Filesystem watcher module: notify crate setup, mpsc channel bridge, event filtering
+- [ ] 04-03-PLAN.md — App integration: watcher + JSONL wiring, agent lifecycle (inactivity/removal/overflow), visual verification
 
 ### Phase 5: Polish and Distribution
 **Goal**: The binary is installable from crates.io, works on macOS and Linux, and has the CLI flags and visual polish expected of a public tool
@@ -99,5 +104,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 1. Scaffold and Event Loop | 2/2 | Complete | 2026-03-12 |
 | 2. Office Rendering and Static Agents | 2/2 | Complete   | 2026-03-12 |
 | 3. Animation and State Machine | 2/2 | Complete   | 2026-03-13 |
-| 4. Live JSONL Integration | 0/? | Not started | - |
+| 4. Live JSONL Integration | 0/3 | Planned | - |
 | 5. Polish and Distribution | 0/? | Not started | - |
