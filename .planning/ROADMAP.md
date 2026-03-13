@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Scaffold and Event Loop** - Proven binary with decoupled render loop, panic safety, and static office skeleton
 - [x] **Phase 2: Office Rendering and Static Agents** - Charming pixel-art office with sprite characters at desks, all visual primitives validated (completed 2026-03-12)
 - [x] **Phase 3: Animation and State Machine** - Agents animate with activity-mapped poses and speech bubbles driven by mock events (completed 2026-03-13)
-- [ ] **Phase 4: Live JSONL Integration** - Real Claude Code sessions discovered and displayed; product is genuinely useful
+- [x] **Phase 4: Live JSONL Integration** - Real Claude Code sessions discovered and displayed; product is genuinely useful (completed 2026-03-13)
 - [ ] **Phase 5: Polish and Distribution** - Installable binary with CLI flags and polished entry/exit animations
 
 ## Phase Details
@@ -76,7 +76,7 @@ Plans:
   2. When a Claude Code agent changes activity (e.g., starts writing a file, runs a bash command), the corresponding sprite updates its pose and speech bubble within a few seconds
   3. Starting a new Claude Code session in another terminal causes a new agent to appear in the office
   4. When a Claude Code session ends, the corresponding agent is marked as idle or removed from the office
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [ ] 04-01-PLAN.md — JSONL parsing module: scanning, incremental reading, tool-to-activity mapping, unit tests
@@ -104,5 +104,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | 1. Scaffold and Event Loop | 2/2 | Complete | 2026-03-12 |
 | 2. Office Rendering and Static Agents | 2/2 | Complete   | 2026-03-12 |
 | 3. Animation and State Machine | 2/2 | Complete   | 2026-03-13 |
-| 4. Live JSONL Integration | 2/3 | In Progress|  |
+| 4. Live JSONL Integration | 3/3 | Complete   | 2026-03-13 |
 | 5. Polish and Distribution | 0/? | Not started | - |

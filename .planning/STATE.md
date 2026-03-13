@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: completed
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-03-13T07:44:17.824Z"
+stopped_at: "Completed 04-03-PLAN.md (Task 1 done, Task 2 checkpoint:human-verify pending)"
+last_updated: "2026-03-13T07:51:43.395Z"
 last_activity: 2026-03-12 — Plan 02 executed (visual renderers, human approved)
 progress:
   total_phases: 5
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 9
-  completed_plans: 8
+  completed_plans: 9
   percent: 100
 ---
 
@@ -57,6 +57,7 @@ Progress: [██████████] 100%
 | Phase 03-animation-and-state-machine P02 | 25 | 3 tasks | 4 files |
 | Phase 04-live-jsonl-integration P02 | 15 | 1 tasks | 4 files |
 | Phase 04-live-jsonl-integration P01 | 15 | 1 tasks | 4 files |
+| Phase 04-live-jsonl-integration P03 | 30 | 1 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -99,6 +100,9 @@ Recent decisions affecting current work:
 - [Phase 04-01]: serde_json::Value for JSONL parsing — avoids struct maintenance as Claude Code schema evolves
 - [Phase 04-01]: File path as primary agent identity key, not sessionId — parent and subagent share sessionId (Pitfall 5)
 - [Phase 04-01]: project_name_from_cwd reads cwd JSONL field, not encoded directory name — unambiguous last-segment extraction (Pitfall 4)
+- [Phase 04-03]: advance_mock_events skips JSONL-tracked agents (jsonl_path.is_some()) — real activity must not be overridden by debug mock cycle
+- [Phase 04-03]: from_session persona derived from base_name before prefix/suffix — consistent sprite per project regardless of session count
+- [Phase 04-03]: Watcher drain before idle_ticks increment in tick() — prevents ticking as idle immediately after real JSONL activity
 
 ### Pending Todos
 
@@ -112,6 +116,6 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-03-13T07:44:17.821Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-03-13T07:51:43.393Z
+Stopped at: Completed 04-03-PLAN.md (Task 1 done, Task 2 checkpoint:human-verify pending)
 Resume file: None
