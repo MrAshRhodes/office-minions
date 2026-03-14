@@ -29,10 +29,10 @@ pub const STATUS_BAR_ROWS: u16 = 1;
 // Furniture / desk layout constants
 // ---------------------------------------------------------------------------
 
-/// Total width of the furniture cluster (4 desks × 10 chars + 2 padding on each side)
-const CLUSTER_WIDTH: u16 = 44;
-/// Width of one desk slot (sprite width 5 + gap 5 for label centering)
-const SLOT_WIDTH: u16 = 11;
+/// Total width of the furniture cluster (4 desks × 11 chars + 2 padding on each side)
+const CLUSTER_WIDTH: u16 = 52;
+/// Width of one desk slot (sprite width 7 + gap 6 for label centering)
+const SLOT_WIDTH: u16 = 13;
 /// Width of a desk visual element in cells
 const DESK_WIDTH: u16 = 5;
 /// Row offset (from WALL_ROWS) where the top desk row sits
@@ -42,7 +42,7 @@ const BOT_DESK_ROW_OFFSET: u16 = 10;
 /// Vertical offset of the sprite below the desk (for bottom row agents)
 const SPRITE_BELOW_OFFSET: u16 = 1;
 /// Offset for the label relative to the sprite row
-const LABEL_OFFSET: u16 = 5;
+const LABEL_OFFSET: u16 = 7;
 
 /// Computed desk slot position: (desk_x, desk_y, sprite_y_offset, label_below_sprite)
 /// desk_x and desk_y are relative to cluster origin (x0, y0)
@@ -74,7 +74,7 @@ fn desk_slots(cluster_y0: u16) -> [DeskSlot; 8] {
     });
 
     // Top row: sprite is above the desk
-    let sprite_y_top = top_desk_y.saturating_sub(5);
+    let sprite_y_top = top_desk_y.saturating_sub(7);
     for (i, slot) in slots.iter_mut().enumerate().take(4) {
         let desk_x = i as u16 * SLOT_WIDTH;
         *slot = DeskSlot {
@@ -553,7 +553,7 @@ fn render_speech_bubble(
 ) {
     const MAX_BUBBLE_WIDTH: usize = 16;
     /// Height of a sprite in rows (used to compute the below-sprite position)
-    const SPRITE_HEIGHT: u16 = 5;
+    const SPRITE_HEIGHT: u16 = 7;
 
     // Truncate text at char boundary
     let text = match text.char_indices().nth(MAX_BUBBLE_WIDTH) {
@@ -566,8 +566,8 @@ fn render_speech_bubble(
     // bubble_h = 3: tail row + top border row + text row (above), or
     //               tail row + top border row + text row (below)
 
-    // Center bubble over sprite col 2 (middle of the 5-wide sprite)
-    let bubble_x = sprite_x.saturating_add(2).saturating_sub(bubble_w / 2);
+    // Center bubble over sprite col 3 (middle of the 7-wide sprite)
+    let bubble_x = sprite_x.saturating_add(3).saturating_sub(bubble_w / 2);
 
     // Determine whether to render above or below.
     // Above: tail is at sprite_y - 1, top border at sprite_y - 3, text at sprite_y - 2.
@@ -908,4 +908,35 @@ fn render_status_bar(
 #[inline]
 fn in_bounds(x: u16, y: u16, area: Rect) -> bool {
     x >= area.left() && x < area.right() && y >= area.top() && y < area.bottom()
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Verify that the layout constants are set to the correct 7x7 values.
+    #[test]
+    fn test_layout_constants_7x7() {
+        assert_eq!(SLOT_WIDTH, 13, "SLOT_WIDTH should be 13 for 7-wide sprites");
+        assert_eq!(CLUSTER_WIDTH, 52, "CLUSTER_WIDTH should be 52 for 7-wide sprites");
+        assert_eq!(LABEL_OFFSET, 7, "LABEL_OFFSET should be 7 for 7-tall sprites");
+    }
+
+    /// Verify that the cluster fits within MIN_WIDTH (60 cols) when side walls are accounted for.
+    #[test]
+    fn test_cluster_fits_min_width() {
+        // MIN_WIDTH = 60, WALL_COLS = 2 on each side => interior = 56 cols
+        // CLUSTER_WIDTH = 52 must fit in 56 (with 2 padding on each side in render_furniture)
+        const MIN_WIDTH: u16 = 60;
+        assert!(
+            CLUSTER_WIDTH + 2 * WALL_COLS <= MIN_WIDTH,
+            "CLUSTER_WIDTH ({CLUSTER_WIDTH}) + 2*WALL_COLS ({}) = {} exceeds MIN_WIDTH ({MIN_WIDTH})",
+            2 * WALL_COLS,
+            CLUSTER_WIDTH + 2 * WALL_COLS
+        );
+    }
 }
