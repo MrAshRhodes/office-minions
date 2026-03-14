@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Sprite Improvements
 status: planning
-stopped_at: Completed 07-sprite-redesign-01-PLAN.md
-last_updated: "2026-03-14T11:47:08.824Z"
+stopped_at: Completed 07-sprite-redesign-02-PLAN.md
+last_updated: "2026-03-14T12:50:15.230Z"
 last_activity: "2026-03-14 — v1.1 roadmap created; 3 phases defined (6: Filter, 7: Sprites, 8: Walking)"
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 6
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -49,6 +49,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06-project-directory-filter P01 | 7 | 1 tasks | 6 files |
 | Phase 06-project-directory-filter P02 | 8 | 1 tasks | 3 files |
 | Phase 07-sprite-redesign P01 | 24 | 2 tasks | 4 files |
+| Phase 07-sprite-redesign P02 | 17 | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -66,6 +67,7 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 07-sprite-redesign]: Sprite type upgraded from [[SpriteCell; 5]; 5] to [[SpriteCell; 7]; 7]; all downstream constants (SLOT_WIDTH, CLUSTER_WIDTH, LABEL_OFFSET, SPRITE_HEIGHT) updated atomically
 - [Phase 07-sprite-redesign]: EYE_ROW=2, EYE_COL_L=1, EYE_COL_R=5 codified as public constants so blink macro and tests share single source of truth
 - [Phase 07-sprite-redesign]: Persona pool uses Fisher-Yates with seeded LCG (no new crate); debug mode uses fixed seed 42; rng_state private field prevents external LCG mutation
+- [Phase 07-sprite-redesign]: Personas 0-5 redesigned per plan 02 character concepts; WALK_POSES wired to real walk frames; POSES/BLINK_POSES unchanged until plan 03
 
 ### Pending Todos
 
@@ -77,6 +79,6 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-Last session: 2026-03-14T11:47:08.821Z
-Stopped at: Completed 07-sprite-redesign-01-PLAN.md
+Last session: 2026-03-14T12:50:15.228Z
+Stopped at: Completed 07-sprite-redesign-02-PLAN.md
 Resume file: None
