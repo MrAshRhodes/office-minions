@@ -15,6 +15,7 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 - [ ] **SPRITE-04**: Blink variants for all 3 poses per persona
 - [ ] **SPRITE-05**: 2 walk-cycle pose frames per persona for walking animation
 - [ ] **SPRITE-06**: Desk slot layout, tint loops, speech bubble offsets, and size guard updated for 7x7 dimensions
+- [ ] **SPRITE-07**: Rare Easter egg sprites inspired by 32-bit era game characters (Sonic, Mario, etc.) randomly assigned with low probability as a hidden delight for users
 
 ### Walking
 
@@ -63,28 +64,29 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SPRITE-01 | — | Pending |
-| SPRITE-02 | — | Pending |
-| SPRITE-03 | — | Pending |
-| SPRITE-04 | — | Pending |
-| SPRITE-05 | — | Pending |
-| SPRITE-06 | — | Pending |
-| WALK-01 | — | Pending |
-| WALK-02 | — | Pending |
-| WALK-03 | — | Pending |
-| WALK-04 | — | Pending |
-| WALK-05 | — | Pending |
-| FILTER-01 | — | Pending |
-| FILTER-02 | — | Pending |
-| FILTER-03 | — | Pending |
-| FILTER-04 | — | Pending |
-| FILTER-05 | — | Pending |
+| SPRITE-01 | Phase 7 | Pending |
+| SPRITE-02 | Phase 7 | Pending |
+| SPRITE-03 | Phase 7 | Pending |
+| SPRITE-04 | Phase 7 | Pending |
+| SPRITE-05 | Phase 7 | Pending |
+| SPRITE-06 | Phase 7 | Pending |
+| SPRITE-07 | Phase 7 | Pending |
+| WALK-01 | Phase 8 | Pending |
+| WALK-02 | Phase 8 | Pending |
+| WALK-03 | Phase 8 | Pending |
+| WALK-04 | Phase 8 | Pending |
+| WALK-05 | Phase 8 | Pending |
+| FILTER-01 | Phase 6 | Pending |
+| FILTER-02 | Phase 6 | Pending |
+| FILTER-03 | Phase 6 | Pending |
+| FILTER-04 | Phase 6 | Pending |
+| FILTER-05 | Phase 6 | Pending |
 
 **Coverage:**
-- v1.1 requirements: 16 total
-- Mapped to phases: 0
-- Unmapped: 16
+- v1.1 requirements: 17 total
+- Mapped to phases: 17
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-14*
-*Last updated: 2026-03-14 after initial definition*
+*Last updated: 2026-03-14 — traceability updated after v1.1 roadmap creation*

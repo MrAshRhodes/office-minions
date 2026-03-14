@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Sprite Improvements
-status: defining_requirements
-stopped_at: null
+status: roadmap_ready
+stopped_at: roadmap_created
 last_updated: "2026-03-14T09:00:00.000Z"
-last_activity: 2026-03-14 — Milestone v1.1 started
+last_activity: 2026-03-14 — v1.1 roadmap created (Phases 6-8)
 progress:
-  total_phases: 0
+  total_phases: 3
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -21,30 +21,51 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-14)
 
 **Core value:** Users can see at a glance what every running Claude Code agent is doing, represented as animated characters in a charming ASCII office
-**Current focus:** v1.1 Sprite Improvements — defining requirements
+**Current focus:** v1.1 Sprite Improvements — Phase 6 ready to plan
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 6 of 8 (Project Directory Filter) — ready to plan
 Plan: —
-Status: Defining requirements
-Last activity: 2026-03-14 — Milestone v1.1 started
+Status: Ready to plan
+Last activity: 2026-03-14 — v1.1 roadmap created; 3 phases defined (6: Filter, 7: Sprites, 8: Walking)
 
-## Pending Todos
+Progress: [░░░░░░░░░░] 0%
 
-1. Create crates.io account and publish office-minions (area: distribution)
-2. Redesign sprites with detailed colourful characters (area: ui)
-3. Animate sprites walking around office when working (area: ui)
-4. Filter agents to current project directory only (area: general)
+## Performance Metrics
 
-### Quick Tasks Completed
+**Velocity (v1.0 baseline):**
+- Total plans completed: 12
+- Average duration: ~30 min
+- Total execution time: ~6 hours
 
-| # | Description | Date | Commit | Directory |
-|---|-------------|------|--------|-----------|
-| 1 | Tidy up repo for next milestone | 2026-03-14 | c39f800 | [1-tidy-up-the-repo](./quick/1-tidy-up-the-repo-of-any-unnecessary-file/) |
+**By Phase (v1.0):**
+
+| Phase | Plans | Notes |
+|-------|-------|-------|
+| 1-5 (v1.0) | 12/12 | All complete |
+
+*v1.1 metrics will accumulate as plans complete*
+
+## Accumulated Context
+
+### Decisions
+
+- [v1.1 Roadmap]: Build order is Filter → Sprites → Walking; filter first (zero render risk), sprites before walking (walk frames must exist before walk animator)
+- [v1.1 Research]: Keep sprites at 7x7 (upgrade from 5x5); blast radius includes desk slots, tint loops, speech bubble offsets — all must update in Phase 7
+- [v1.1 Research]: `pathfinding = "4"` is the only new dependency; everything else is stdlib or existing stack
+- [v1.1 Research]: Walking requires `walk_pos` field on `AgentState` added before any pathfinding code — prevents implicit desk-slot render coupling pitfall
+
+### Pending Todos
+
+1. Create crates.io account and publish office-minions (area: distribution) — deferred to v2
+
+### Blockers/Concerns
+
+- [Phase 8 pre-condition]: OfficeMap walkable cell bounds must be verified against actual `render/office.rs` constants before building collision grid — a debug render mode (draw walkable cells) is the recommended validation approach
 
 ## Session Continuity
 
-Last session: 2026-03-14T09:45:00.000Z
-Stopped at: v1.0 milestone completed
+Last session: 2026-03-14T09:00:00.000Z
+Stopped at: Roadmap created — ready to plan Phase 6
 Resume file: None
