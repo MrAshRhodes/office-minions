@@ -5,6 +5,7 @@ use ratatui::{
     text::{Line, Span},
     widgets::Widget,
 };
+use std::collections::HashSet;
 
 use crate::app::{AgentState, AgentStatus};
 use crate::palette;
@@ -35,6 +36,11 @@ const CLUSTER_WIDTH: u16 = 52;
 const SLOT_WIDTH: u16 = 13;
 /// Width of a desk visual element in cells
 const DESK_WIDTH: u16 = 5;
+/// Sprite height in cells
+const SPRITE_HEIGHT: i16 = 7;
+/// Foot anchor offset inside the 7x7 sprite
+const FOOT_ANCHOR_X: i16 = 3;
+const FOOT_ANCHOR_Y: i16 = 6;
 /// Row offset (from WALL_ROWS) where the top desk row sits
 const TOP_DESK_ROW_OFFSET: u16 = 2;
 /// Row offset for the bottom desk row (additional offset below top desks)
@@ -43,9 +49,22 @@ const BOT_DESK_ROW_OFFSET: u16 = 10;
 const SPRITE_BELOW_OFFSET: u16 = 1;
 /// Offset for the label relative to the sprite row
 const LABEL_OFFSET: u16 = 7;
+/// Canonical office-local bounds used by walking/pathfinding.
+const OFFICE_MIN_X: i16 = -11;
+const OFFICE_MAX_X: i16 = 61;
+const OFFICE_MIN_Y: i16 = 0;
+const OFFICE_MAX_Y: i16 = 19;
+const MEETING_TABLE_WIDTH: i16 = 6;
+const PLANT_WIDTH: i16 = 2;
+const PLANT_HEIGHT: i16 = 2;
+const WATER_COOLER_WIDTH: i16 = 2;
+const WATER_COOLER_HEIGHT: i16 = 3;
+const ACTIVITY_PAD_ROW: i16 = 8;
+const ACTIVITY_PAD_XS: [i16; 6] = [10, 16, 22, 28, 34, 40];
 
 /// Computed desk slot position: (desk_x, desk_y, sprite_y_offset, label_below_sprite)
 /// desk_x and desk_y are relative to cluster origin (x0, y0)
+#[derive(Clone, Copy)]
 struct DeskSlot {
     /// X position of desk (relative to cluster x0)
     desk_x: u16,
@@ -55,6 +74,111 @@ struct DeskSlot {
     sprite_y: u16,
     /// Y position of label (relative to cluster y0)
     label_y: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct GridPos {
+    pub x: i16,
+    pub y: i16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnchorTarget {
+    Desk,
+    ActivityPad(usize),
+}
+
+#[derive(Debug, Clone)]
+pub struct OfficeMap {
+    pub walkable: HashSet<GridPos>,
+    pub desk_anchors: [GridPos; 8],
+    pub activity_pads: [GridPos; 6],
+}
+
+impl OfficeMap {
+    pub fn from_layout() -> Self {
+        let mut walkable = HashSet::new();
+        for y in OFFICE_MIN_Y..=OFFICE_MAX_Y {
+            for x in OFFICE_MIN_X..=OFFICE_MAX_X {
+                walkable.insert(GridPos { x, y });
+            }
+        }
+
+        for slot in desk_slots(0) {
+            remove_blocker_rect(
+                &mut walkable,
+                slot.desk_x as i16,
+                slot.desk_y as i16,
+                DESK_WIDTH as i16,
+                2,
+            );
+        }
+
+        let meeting_table_x = CLUSTER_WIDTH as i16 / 2 - 3;
+        let meeting_table_y = TOP_DESK_ROW_OFFSET as i16 + 2;
+        remove_blocker_rect(
+            &mut walkable,
+            meeting_table_x,
+            meeting_table_y,
+            MEETING_TABLE_WIDTH,
+            2,
+        );
+
+        let left_plant = GridPos { x: -11, y: 1 };
+        remove_blocker_rect(
+            &mut walkable,
+            left_plant.x,
+            left_plant.y,
+            PLANT_WIDTH,
+            PLANT_HEIGHT,
+        );
+
+        let right_plant = GridPos { x: 60, y: 1 };
+        remove_blocker_rect(
+            &mut walkable,
+            right_plant.x,
+            right_plant.y,
+            PLANT_WIDTH,
+            PLANT_HEIGHT,
+        );
+
+        let water_cooler = GridPos { x: -11, y: 16 };
+        remove_blocker_rect(
+            &mut walkable,
+            water_cooler.x,
+            water_cooler.y,
+            WATER_COOLER_WIDTH,
+            WATER_COOLER_HEIGHT,
+        );
+
+        let desk_anchors = core::array::from_fn(desk_anchor);
+        let activity_pads = activity_pads();
+
+        for anchor in desk_anchors.iter().chain(activity_pads.iter()) {
+            walkable.insert(*anchor);
+        }
+
+        Self {
+            walkable,
+            desk_anchors,
+            activity_pads,
+        }
+    }
+
+    pub fn neighbors(&self, pos: GridPos) -> Vec<(GridPos, u32)> {
+        const CARDINAL: [(i16, i16); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+
+        CARDINAL
+            .into_iter()
+            .filter_map(|(dx, dy)| {
+                let next = GridPos {
+                    x: pos.x + dx,
+                    y: pos.y + dy,
+                };
+                self.walkable.contains(&next).then_some((next, 1))
+            })
+            .collect()
+    }
 }
 
 /// Compute the 8 desk slot positions relative to the cluster origin.
@@ -98,6 +222,57 @@ fn desk_slots(cluster_y0: u16) -> [DeskSlot; 8] {
     }
 
     slots
+}
+
+fn remove_blocker_rect(walkable: &mut HashSet<GridPos>, x: i16, y: i16, width: i16, height: i16) {
+    for dy in 0..height {
+        for dx in 0..width {
+            walkable.remove(&GridPos {
+                x: x + dx,
+                y: y + dy,
+            });
+        }
+    }
+}
+
+pub fn desk_anchor(slot_idx: usize) -> GridPos {
+    let slot = desk_slots(0)[slot_idx.min(7)];
+    GridPos {
+        x: slot.desk_x as i16 + FOOT_ANCHOR_X,
+        y: if slot_idx < 4 {
+            TOP_DESK_ROW_OFFSET as i16 - 1
+        } else {
+            slot.sprite_y as i16 + FOOT_ANCHOR_Y
+        },
+    }
+}
+
+pub fn activity_pads() -> [GridPos; 6] {
+    core::array::from_fn(|idx| GridPos {
+        x: ACTIVITY_PAD_XS[idx],
+        y: ACTIVITY_PAD_ROW,
+    })
+}
+
+pub fn anchor_to_sprite_origin(area: Rect, anchor: GridPos) -> (u16, u16) {
+    let x0 = area.left() + WALL_COLS;
+    let x1 = area.right().saturating_sub(WALL_COLS);
+    let interior_width = x1.saturating_sub(x0);
+    let cluster_x0 = x0 + interior_width.saturating_sub(CLUSTER_WIDTH) / 2;
+    let cluster_y0 = area.top() + WALL_ROWS;
+
+    let sprite_x = cluster_x0.saturating_add_signed(anchor.x - FOOT_ANCHOR_X);
+    let sprite_y = cluster_y0.saturating_add_signed(anchor.y - FOOT_ANCHOR_Y);
+    (sprite_x, sprite_y)
+}
+
+pub fn anchor_to_label_row(area: Rect, anchor: GridPos) -> u16 {
+    let (_, sprite_y) = anchor_to_sprite_origin(area, anchor);
+    sprite_y.saturating_add(LABEL_OFFSET)
+}
+
+pub fn manhattan_distance(a: GridPos, b: GridPos) -> u32 {
+    a.x.abs_diff(b.x) as u32 + a.y.abs_diff(b.y) as u32
 }
 
 /// Render the office skeleton: back wall, side walls, checkerboard floor,
@@ -549,8 +724,6 @@ fn render_speech_bubble(
     area: Rect,
 ) {
     const MAX_BUBBLE_WIDTH: usize = 16;
-    /// Height of a sprite in rows (used to compute the below-sprite position)
-    const SPRITE_HEIGHT: u16 = 7;
 
     // Truncate text at char boundary
     let text = match text.char_indices().nth(MAX_BUBBLE_WIDTH) {
@@ -649,7 +822,7 @@ fn render_speech_bubble(
     } else {
         // Render below the sprite: tail (▲) at sprite_y + SPRITE_HEIGHT,
         // top border one row below that, text row below border.
-        let tail_y = sprite_y + SPRITE_HEIGHT;
+        let tail_y = sprite_y + SPRITE_HEIGHT as u16;
         let top_border_y = tail_y + 1;
         let text_y = tail_y + 2;
 

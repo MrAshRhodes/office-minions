@@ -770,6 +770,73 @@ fn test_floor_not_tinted_under_sprite() {
     );
 }
 
+#[test]
+fn office_map_blocks_furniture_cells() {
+    use office_minions::render::office::{GridPos, OfficeMap};
+
+    let map = OfficeMap::from_layout();
+
+    for blocked in [
+        GridPos { x: -12, y: 0 },
+        GridPos { x: 0, y: 2 },
+        GridPos { x: 28, y: 5 },
+        GridPos { x: -11, y: 1 },
+        GridPos { x: -11, y: 16 },
+    ] {
+        assert!(
+            !map.walkable.contains(&blocked),
+            "Expected {blocked:?} to be blocked by office geometry"
+        );
+    }
+}
+
+#[test]
+fn office_map_anchors_walkable() {
+    use office_minions::render::office::{activity_pads, desk_anchor, OfficeMap};
+
+    let map = OfficeMap::from_layout();
+
+    for slot_idx in 0..8 {
+        let anchor = desk_anchor(slot_idx);
+        assert!(
+            map.walkable.contains(&anchor),
+            "Desk anchor {slot_idx} at {anchor:?} should be walkable"
+        );
+        assert_eq!(map.desk_anchors[slot_idx], anchor);
+    }
+
+    for (pad_idx, pad) in activity_pads().into_iter().enumerate() {
+        assert!(
+            map.walkable.contains(&pad),
+            "Activity pad {pad_idx} at {pad:?} should be walkable"
+        );
+        assert_eq!(map.activity_pads[pad_idx], pad);
+    }
+}
+
+#[test]
+fn office_map_neighbors_cardinal_only() {
+    use office_minions::render::office::{activity_pads, manhattan_distance, OfficeMap};
+
+    let map = OfficeMap::from_layout();
+    let origin = activity_pads()[2];
+    let neighbors = map.neighbors(origin);
+
+    assert!(
+        !neighbors.is_empty(),
+        "Expected a walkable activity pad to have cardinal neighbors"
+    );
+
+    for (next, cost) in neighbors {
+        assert_eq!(cost, 1, "Neighbors should all use uniform step cost");
+        assert_eq!(
+            manhattan_distance(origin, next),
+            1,
+            "Neighbor {next:?} must be exactly one cardinal step from {origin:?}"
+        );
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Phase 6 Plan 02: Filter empty state overlay and status bar tests
 // ---------------------------------------------------------------------------
