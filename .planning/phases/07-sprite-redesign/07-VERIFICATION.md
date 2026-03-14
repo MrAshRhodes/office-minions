@@ -1,15 +1,15 @@
 ---
 phase: 07-sprite-redesign
-verified: 2026-03-14T17:20:00Z
+verified: 2026-03-14T17:24:05Z
 status: partial
-score: 7/7 requirements mapped; 3 SATISFIED, 4 PARTIAL pending Plan 09-02 manual review
+score: 7/7 requirements traced; 3 SATISFIED, 4 PARTIAL awaiting the blocking Plan 09-02 human review
 re_verification: true
 ---
 
 # Phase 7: Sprite Redesign Verification Report
 
 **Phase Goal:** Replace the old persona set with a full 30-worker + Easter egg 7x7 sprite roster whose poses, blink variants, walk frames, and 7x7 runtime layout are backed by concrete evidence instead of summary claims.
-**Verified:** 2026-03-14T17:20:00Z
+**Verified:** 2026-03-14T17:24:05Z
 **Status:** partial
 **Re-verification:** Yes - Phase 7 implementation shipped earlier, but the phase-level verification artifact was missing until Phase 9.
 
@@ -64,7 +64,7 @@ All 4 key links are verified against the current codebase.
 
 ### Requirements Coverage
 
-| Requirement | Description | Implementing Plans | Status | Code Evidence | Automated Evidence | Manual Evidence Slot |
+| Requirement | Description | Implementing Plans | Final Verdict | Code Evidence | Automated Evidence | Manual Evidence Placeholder |
 |-------------|-------------|--------------------|--------|---------------|--------------------|----------------------|
 | `SPRITE-01` | 7x7 32-bit-style roster for the shipped persona pool | 07-01, 07-02, 07-03, 07-04 | PARTIAL | `src/render/sprites.rs:39-48`, `src/render/sprites.rs:6232-6257` | `render::sprites::tests::test_sprite_type_dimensions` (`src/render/sprites.rs:6424-6441`), `render::sprites::tests::test_all_personas_in_arrays` (`src/render/sprites.rs:6529-6532`), `test_pose_count` (`tests/render_tests.rs:364-372`), `test_sprite_7x7_coverage` (`tests/render_tests.rs:386-404`) | Plan 09-02: `cargo run -- --debug --no-splash` to confirm the shipped roster still reads as intentional retro console sprite art in the terminal |
 | `SPRITE-02` | Personas remain visually distinct without relying only on colour | 07-02, 07-03, 07-04 | PARTIAL | Authored and generated persona tables in `src/render/sprites.rs:5383-6257` | `render::sprites::tests::test_sprite_outline_not_empty` (`src/render/sprites.rs:6468-6487`), `test_personas_visually_distinct` (`tests/render_tests.rs:526-549`) | Plan 09-02: manual silhouette review is still required because the current pairwise-difference test counts colour deltas as evidence and cannot fully prove colour-independent readability |
@@ -77,6 +77,17 @@ All 4 key links are verified against the current codebase.
 **Current requirement status:** 3 `SATISFIED`, 4 `PARTIAL`, 0 `BLOCKED`
 
 `PARTIAL` here means the automated proof is real but the remaining gap is explicitly subjective and deferred to the human verification step in Plan `09-02`, not hidden behind summary prose.
+
+### Manual Evidence Placeholders
+
+Fill these rows during the blocking Plan `09-02` checkpoint after running `cargo run -- --debug --no-splash`.
+
+| Requirement | Live review focus | Checkpoint result | Reviewer notes / evidence |
+|-------------|-------------------|-------------------|---------------------------|
+| `SPRITE-01` | Retro console readability across several regular personas | `PENDING HUMAN VERIFY` | `[record which personas were inspected and whether the roster reads as intentional retro sprite art]` |
+| `SPRITE-02` | Colour-independent silhouette/accessory distinction | `PENDING HUMAN VERIFY` | `[record the personas compared and the silhouette cues that stayed readable without relying only on colour]` |
+| `SPRITE-06` | 7x7 runtime composition: labels, bubbles, tint/fade, no clipping | `PENDING HUMAN VERIFY` | `[record the transitions observed and whether any clipping, detachment, or palette flattening was seen]` |
+| `SPRITE-07` | Easter egg recognizability as a deliberate hidden-delight sprite | `PENDING HUMAN VERIFY` | `[record the Easter egg persona observed and whether it read as an intentional reference]` |
 
 ---
 
@@ -135,9 +146,9 @@ These checks are intentionally deferred to Plan `09-02` because they require hum
 
 Phase 7 now has a real verification artifact instead of summary-only claims. The current repo state proves the 7x7 roster, pose tables, blink tables, walk tables, 7x7 render math, and Easter egg assignment path directly from shipped code plus passing automated commands.
 
-What remains is explicit and narrow: four requirements still need human judgment in Plan `09-02` because style, silhouette readability without colour, live terminal composition, and Easter egg recognizability are subjective. Nothing in this report depends on Phase 10 walking/live-session proof.
+What remains is explicit and narrow: four requirements still need human judgment in Plan `09-02` because style, silhouette readability without colour, live terminal composition, and Easter egg recognizability are subjective. The manual evidence placeholders above are the only missing inputs for Phase 7 closeout, and nothing in this report depends on Phase 10 walking/live-session proof.
 
 ---
 
-_Verified: 2026-03-14T17:20:00Z_
-_Verifier: Codex (Phase 09 Plan 01 execution)_
+_Verified: 2026-03-14T17:24:05Z_
+_Verifier: Codex (Phase 09 Plan 02 Task 1 execution)_
