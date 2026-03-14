@@ -6526,6 +6526,25 @@ mod tests {
     }
 
     #[test]
+    fn test_walk_frames_are_distinct() {
+        for persona in 0..TOTAL_PERSONA_COUNT {
+            let frame_a = walk_sprite(persona, 0);
+            let frame_b = walk_sprite(persona, 1);
+            let diff_count = frame_a
+                .iter()
+                .zip(frame_b.iter())
+                .flat_map(|(row_a, row_b)| row_a.iter().zip(row_b.iter()))
+                .filter(|(cell_a, cell_b)| cell_a != cell_b)
+                .count();
+
+            assert!(
+                diff_count >= 2,
+                "persona {persona}: walk frames should differ in at least 2 cells, got {diff_count}"
+            );
+        }
+    }
+
+    #[test]
     fn test_all_personas_in_arrays() {
         assert_eq!(POSES.len(), TOTAL_PERSONA_COUNT);
         assert_eq!(BLINK_POSES.len(), TOTAL_PERSONA_COUNT);
