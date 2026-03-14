@@ -29,7 +29,7 @@ pub fn render_too_small(area: Rect, buf: &mut Buffer, current_w: u16, current_h:
         Line::from(""),
         Line::from(Span::styled(
             format!(
-                "Current: {}x{}  |  Need at least: 80x24",
+                "Current: {}x{}  |  Need at least: 60x20",
                 current_w, current_h
             ),
             Style::default().fg(Color::White).bg(palette::BG_DARK),

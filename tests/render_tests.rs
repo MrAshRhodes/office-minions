@@ -183,8 +183,8 @@ fn test_too_small_shows_required_dimensions() {
     office_minions::render::too_small::render_too_small(*buf.area(), &mut buf, 40, 15);
     let text = buf_text(&buf);
     assert!(
-        text.contains("80") && text.contains("24"),
-        "too_small should show required dimensions '80x24', got: {text:?}"
+        text.contains("60") && text.contains("20"),
+        "too_small should show required dimensions '60x20', got: {text:?}"
     );
 }
 
