@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Sprite Improvements
-status: awaiting_input
-stopped_at: Phase 9 complete; next action is Phase 10 walking verification and live proof
-last_updated: "2026-03-14T18:34:03Z"
-last_activity: "2026-03-14 — Phase 9 completed after live sprite approval; only Phase 10 walking/live proof remains"
+status: completed
+stopped_at: Phase 10 complete; milestone audit gap closed and v1.1 is ready for milestone wrap-up
+last_updated: "2026-03-14T19:46:33.358Z"
+last_activity: "2026-03-14 — Phase 10 completed after approved non-debug filtered live proof and refreshed milestone audit"
 progress:
   total_phases: 5
-  completed_phases: 4
-  total_plans: 11
-  completed_plans: 11
-  percent: 80
+  completed_phases: 5
+  total_plans: 13
+  completed_plans: 13
+  percent: 100
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-14)
 
 **Core value:** Users can see at a glance what every running Claude Code agent is doing, represented as animated characters in a charming ASCII office
-**Current focus:** v1.1 Sprite Improvements gap closure — Phase 10 walking verification and live proof remain before the milestone can be re-archived
+**Current focus:** v1.1 Sprite Improvements gap closure is complete; the milestone is ready for wrap-up/archive decisions
 
 ## Current Position
 
-Phase: 9 of 10 (Sprite Verification Closure) — complete
+Phase: 10 of 10 (Walking Verification and Live Proof) — complete
 Plan: 02 complete
-Status: Phase 9 complete; waiting on Phase 10 planning/execution
-Last activity: 2026-03-14 — Phase 7 sprite verification was fully closed after approved live review
+Status: Phase 10 complete; walking verification chain and archived live proof are now closed
+Last activity: 2026-03-14 — Approved non-debug filtered live proof archived; Phase 8 verification and v1.1 milestone audit refreshed to passing
 
-Progress: [████████░░] 80%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -57,6 +57,8 @@ Progress: [████████░░] 80%
 | Phase 08-walking-animations P03 | 3 | 2 tasks | 6 files |
 | Phase 09-sprite-verification-closure P01 | 7 | 1 tasks | 2 files |
 | Phase 09-sprite-verification-closure P02 | 64 | 2 tasks | 3 files |
+| Phase 10-walking-verification-and-live-proof P01 | 7 | 1 task | 6 files |
+| Phase 10-walking-verification-and-live-proof P02 | 4 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -85,6 +87,8 @@ Progress: [████████░░] 80%
 - [Phase 08-walking-animations]: Human verification on 2026-03-14 approved the final walking cadence/readability after the nearest-pad routing fix
 - [Phase 09-sprite-verification-closure]: Phase 09 rebuilt `07-VERIFICATION.md`, added walk-frame distinctness proof, and closed all `SPRITE-*` requirements after the approved live debug review.
 - [Phase 09-sprite-verification-closure]: The milestone audit now traces the sprite half of v1.1 cleanly; only the Phase 8 verification and live filtered proof remain open for Phase 10.
+- [Phase 10-walking-verification-and-live-proof]: `08-VERIFICATION.md` now records final passing evidence for `WALK-01` through `WALK-05`, combining targeted automated proof with an approved non-debug filtered live run.
+- [Phase 10-walking-verification-and-live-proof]: `10-LIVE-PROOF.md` archives the real filtered-session proof and the refreshed `v1.1-MILESTONE-AUDIT.md` now passes.
 
 ### Pending Todos
 
@@ -97,6 +101,6 @@ Progress: [████████░░] 80%
 
 ## Session Continuity
 
-Last session: 2026-03-14T18:34:03Z
-Stopped at: Phase 9 complete; next action is Phase 10 walking verification and live proof
+Last session: 2026-03-14T19:46:33Z
+Stopped at: Phase 10 complete; milestone ready for wrap-up
 Resume file: None

@@ -19,11 +19,11 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 
 ### Walking
 
-- [ ] **WALK-01**: Agents walk between desk and activity zones using A* pathfinding on state change (Idle to Working, Working to Idle)
-- [ ] **WALK-02**: Walking uses cardinal-only grid movement (no diagonal) at ~2-3 ticks per cell
-- [ ] **WALK-03**: Office collision map (OfficeMap) derived from furniture layout constants prevents walking through walls/desks
-- [ ] **WALK-04**: Walking agents render at their path position, not fixed desk slot
-- [ ] **WALK-05**: Walk animation suppresses blink cycle during movement
+- [x] **WALK-01**: Agents walk between desk and activity zones using A* pathfinding on state change (Idle to Working, Working to Idle)
+- [x] **WALK-02**: Walking uses cardinal-only grid movement (no diagonal) at ~2-3 ticks per cell
+- [x] **WALK-03**: Office collision map (OfficeMap) derived from furniture layout constants prevents walking through walls/desks
+- [x] **WALK-04**: Walking agents render at their path position, not fixed desk slot
+- [x] **WALK-05**: Walk animation suppresses blink cycle during movement
 
 ### Project Filter
 
@@ -71,11 +71,11 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 | SPRITE-05 | Phase 9 | Complete |
 | SPRITE-06 | Phase 9 | Complete |
 | SPRITE-07 | Phase 9 | Complete |
-| WALK-01 | Phase 10 | Pending |
-| WALK-02 | Phase 10 | Pending |
-| WALK-03 | Phase 10 | Pending |
-| WALK-04 | Phase 10 | Pending |
-| WALK-05 | Phase 10 | Pending |
+| WALK-01 | Phase 10 | Complete |
+| WALK-02 | Phase 10 | Complete |
+| WALK-03 | Phase 10 | Complete |
+| WALK-04 | Phase 10 | Complete |
+| WALK-05 | Phase 10 | Complete |
 | FILTER-01 | Phase 6 | Complete |
 | FILTER-02 | Phase 6 | Complete |
 | FILTER-03 | Phase 6 | Complete |
@@ -86,9 +86,9 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 - v1.1 requirements: 17 total
 - Mapped to phases: 17
 - Unmapped: 0
-- Complete: 12
-- Pending re-verification: 5
+- Complete: 17
+- Pending re-verification: 0
 
 ---
 *Requirements defined: 2026-03-14*
-*Last updated: 2026-03-14 — Phase 9 closed the sprite verification gap; Phase 10 remains for walking/live-proof closure*
+*Last updated: 2026-03-14 — Phase 10 closed the walking/live-proof gap and completed v1.1 traceability*

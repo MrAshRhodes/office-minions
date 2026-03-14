@@ -3,7 +3,7 @@
 ## Milestones
 
 - **v1.0 MVP** — Phases 1-5 (shipped 2026-03-14)
-- **v1.1 Sprite Improvements** — Phases 6-10 (audit gap closure in progress as of 2026-03-14)
+- **v1.1 Sprite Improvements** — Phases 6-10 (archive gap closure shipped 2026-03-14)
 
 ## Phases
 
@@ -20,7 +20,7 @@ Full details: `.planning/milestones/v1.0-ROADMAP.md`
 
 </details>
 
-### v1.1 Sprite Improvements (Gap Closure In Progress)
+### v1.1 Sprite Improvements (Shipped 2026-03-14)
 
 **Milestone Goal:** Transform the office from static desk-bound agents into a lively scene with detailed, colourful sprites that walk between locations, scoped to the current project directory, with archive-ready verification coverage.
 
@@ -30,11 +30,11 @@ Full details: `.planning/milestones/v1.0-ROADMAP.md`
 - [x] **Phase 7: Sprite Redesign** - Replace the old persona set with a full 30-worker + Easter egg 7x7 sprite roster (completed 2026-03-14)
 - [x] **Phase 8: Walking Animations** - Agents walk between desk and activity zones via A* pathfinding on state change (completed 2026-03-14)
 - [x] **Phase 9: Sprite Verification Closure** - Restore phase-level verification evidence for the sprite redesign requirements (completed 2026-03-14)
-- [ ] **Phase 10: Walking Verification and Live Proof** - Restore walking verification evidence and archive a real filtered-session proof
+- [x] **Phase 10: Walking Verification and Live Proof** - Restore walking verification evidence and archive a real filtered-session proof (completed 2026-03-14)
 
 ## Phase Details
 
-**Audit status:** The 2026-03-14 milestone audit reopened v1.1 because Phases 7 and 8 were closed without phase-level `VERIFICATION.md` artifacts and there is no archived live proof of filtered walking outside debug mode.
+**Audit status:** The 2026-03-14 milestone audit reopened v1.1 because Phases 7 and 8 were closed without phase-level `VERIFICATION.md` artifacts and there was no archived live proof of filtered walking outside debug mode. Phase 10 restored that verification chain and the refreshed milestone audit now passes.
 
 ### Phase 6: Project Directory Filter
 **Goal**: Users can scope the office to only show agents from their current project, eliminating noise from unrelated sessions
@@ -110,9 +110,10 @@ Plans:
   2. Archived proof exercises a real filtered-session office scene outside debug mode and covers filter path, walking motion, and moving overlays together
   3. Verification evidence confirms speech bubbles and fade behavior stay attached during movement in the live filtered scenario
   4. A fresh milestone audit can trace Phases 6 through 8 through a complete requirements-to-verification chain
-**Plans:** Not planned yet
-Next:
-- [ ] `$gsd-plan-phase 10`
+**Plans:** 2/2 plans complete
+Plans:
+- [x] 10-01-PLAN.md — working walking evidence matrix and proof-hardening audit
+- [x] 10-02-PLAN.md — non-debug live proof, final verdicts, and milestone trace refresh
 
 ## Progress
 
@@ -129,4 +130,4 @@ Next:
 | 7. Sprite Redesign | v1.1 | 4/4 | Complete | 2026-03-14 |
 | 8. Walking Animations | v1.1 | 3/3 | Complete | 2026-03-14 |
 | 9. Sprite Verification Closure | v1.1 | 2/2 | Complete | 2026-03-14 |
-| 10. Walking Verification and Live Proof | v1.1 | 0 planned | Pending | - |
+| 10. Walking Verification and Live Proof | v1.1 | 2/2 | Complete | 2026-03-14 |
