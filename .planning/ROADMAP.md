@@ -58,7 +58,7 @@ Plans:
   4. Desk slot layout, speech bubble offsets, and status tint loops all function correctly at 7x7 dimensions (no clipping, misalignment, or blank-cell detection failures)
   5. Existing fade-in, fade-out, and status flash animations continue to work correctly with the redesigned sprites
   6. Rare Easter egg sprites (inspired by Sonic, Mario, etc.) are randomly assigned with low probability — a hidden delight for users
-**Plans:** 4 plans
+**Plans:** 1/4 plans executed
 Plans:
 - [ ] 07-01-PLAN.md — 7x7 type infrastructure, layout constants, blink macro, tests, persona pool shuffle
 - [ ] 07-02-PLAN.md — Sprite art for personas 0-14 (15 office workers, all poses + walk frames)
@@ -89,5 +89,5 @@ Plans:
 | 4. Live JSONL Integration | v1.0 | 3/3 | Complete | 2026-03-13 |
 | 5. Polish and Distribution | v1.0 | 3/3 | Complete | 2026-03-13 |
 | 6. Project Directory Filter | v1.1 | 2/2 | Complete | 2026-03-14 |
-| 7. Sprite Redesign | v1.1 | 0/4 | Planning complete | - |
+| 7. Sprite Redesign | 1/4 | In Progress|  | - |
 | 8. Walking Animations | v1.1 | 0/? | Not started | - |
