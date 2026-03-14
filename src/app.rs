@@ -4,9 +4,13 @@ use std::time::{Duration, Instant};
 
 use clap::Parser;
 use crossterm::event::{self, Event};
+use pathfinding::prelude::astar;
 
 use crate::events;
 use crate::jsonl::{self, SessionInfo};
+use crate::render::office::{
+    AnchorTarget, GridPos, OfficeMap, activity_pads, desk_anchor, manhattan_distance,
+};
 use crate::render::sprites::{EASTER_EGG_COUNT, REGULAR_PERSONA_COUNT};
 use crate::watcher;
 
@@ -33,6 +37,11 @@ pub const BUBBLE_TICKS: u8 = 35;
 pub const FADE_TICKS: f32 = 10.0;
 /// Ticks for state-change flash effect (~0.3 seconds at 10Hz)
 pub const FLASH_TICKS: u8 = 3;
+/// Walking cadence: one grid cell every 3 simulation ticks.
+pub const WALK_TICKS_PER_CELL: u8 = 3;
+/// Stability window before rerouting an in-flight walk.
+pub const REROUTE_STABILITY_TICKS: u8 = 4;
+const DESK_SLOT_COUNT: usize = 8;
 
 /// Ticks until agent dims to Idle (~60 seconds at 10Hz = 600 ticks)
 pub const IDLE_TIMEOUT_TICKS: u32 = 600;
@@ -213,6 +222,17 @@ impl ToolActivity {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WalkState {
+    pub target: AnchorTarget,
+    pub path: Vec<GridPos>,
+    pub next_idx: usize,
+    pub ticks_until_step: u8,
+    pub frame: usize,
+    pub pending_target: Option<AnchorTarget>,
+    pub pending_ticks: u8,
+}
+
 /// Runtime state for a single Claude Code agent being monitored
 #[derive(Debug, Clone)]
 pub struct AgentState {
@@ -247,6 +267,14 @@ pub struct AgentState {
     pub fading_out: bool,
     /// Ticks remaining for state-change flash effect (0 = no flash)
     pub flash_ticks: u8,
+    /// Stable desk identity independent of Vec ordering.
+    pub desk_slot: usize,
+    /// Current office-local foot anchor for walking/rendering.
+    pub walk_anchor: GridPos,
+    /// Sticky preferred activity pad for working trips.
+    pub preferred_activity_pad: usize,
+    /// Active walk state while the agent is moving.
+    pub walk: Option<WalkState>,
 }
 
 impl AgentState {
@@ -279,6 +307,10 @@ impl AgentState {
             fade_progress: 0.0,
             fading_out: false,
             flash_ticks: 0,
+            desk_slot: 0,
+            walk_anchor: desk_anchor(0),
+            preferred_activity_pad: persona % activity_pads().len(),
+            walk: None,
         }
     }
 
@@ -320,6 +352,10 @@ impl AgentState {
             fade_progress: 0.0,
             fading_out: false,
             flash_ticks: 0,
+            desk_slot: 0,
+            walk_anchor: desk_anchor(0),
+            preferred_activity_pad: persona % activity_pads().len(),
+            walk: None,
         }
     }
 
@@ -492,6 +528,9 @@ impl App {
             v[0].persona = draw_persona(&mut rng_state, &persona_pool, &mut next_persona_idx, &mut easter_egg_pool);
             v[1].persona = draw_persona(&mut rng_state, &persona_pool, &mut next_persona_idx, &mut easter_egg_pool);
             v[2].persona = draw_persona(&mut rng_state, &persona_pool, &mut next_persona_idx, &mut easter_egg_pool);
+            for (slot, agent) in v.iter_mut().enumerate() {
+                Self::assign_agent_layout(agent, slot);
+            }
             // Stagger mock_tick offsets so agents don't all change state simultaneously
             v[0].mock_tick = 0;
             v[1].mock_tick = 37; // ~1/3 of 110-tick cycle
@@ -521,6 +560,7 @@ impl App {
                 let mut agent = AgentState::from_session(info, suffix);
                 // Override hash-based persona with pool-drawn persona
                 agent.persona = draw_persona(&mut rng_state, &persona_pool, &mut next_persona_idx, &mut easter_egg_pool);
+                Self::assign_agent_layout(&mut agent, agents.len());
                 agents.push(agent);
             }
 
@@ -626,6 +666,231 @@ impl App {
         idx
     }
 
+    fn assign_agent_layout(agent: &mut AgentState, desk_slot: usize) {
+        agent.desk_slot = desk_slot.min(DESK_SLOT_COUNT.saturating_sub(1));
+        agent.walk_anchor = desk_anchor(agent.desk_slot);
+        agent.preferred_activity_pad = agent.persona % activity_pads().len();
+        agent.walk = None;
+    }
+
+    fn allocate_desk_slot(&self) -> usize {
+        let mut occupied = [false; DESK_SLOT_COUNT];
+        for agent in &self.agents {
+            if agent.desk_slot < DESK_SLOT_COUNT {
+                occupied[agent.desk_slot] = true;
+            }
+        }
+        occupied
+            .iter()
+            .position(|used| !used)
+            .unwrap_or(self.agents.len() % DESK_SLOT_COUNT)
+    }
+
+    fn current_target(agent: &AgentState) -> AnchorTarget {
+        if let Some(walk) = &agent.walk {
+            return walk.target;
+        }
+        if let Some(idx) = activity_pads()
+            .iter()
+            .position(|pad| *pad == agent.walk_anchor)
+        {
+            AnchorTarget::ActivityPad(idx)
+        } else {
+            AnchorTarget::Desk
+        }
+    }
+
+    fn target_anchor(agent: &AgentState, target: AnchorTarget) -> GridPos {
+        match target {
+            AnchorTarget::Desk => desk_anchor(agent.desk_slot),
+            AnchorTarget::ActivityPad(idx) => activity_pads()[idx.min(activity_pads().len() - 1)],
+        }
+    }
+
+    fn reserved_activity_pad(agent: &AgentState) -> Option<usize> {
+        match Self::current_target(agent) {
+            AnchorTarget::ActivityPad(idx) => Some(idx),
+            AnchorTarget::Desk => None,
+        }
+    }
+
+    fn desired_target_for_agent(&self, agent_idx: usize) -> Option<AnchorTarget> {
+        let agent = &self.agents[agent_idx];
+        match agent.activity {
+            ToolActivity::Idle | ToolActivity::Waiting => Some(AnchorTarget::Desk),
+            ToolActivity::Reading | ToolActivity::Coding | ToolActivity::Running => {
+                let pads = activity_pads();
+                let mut occupied = [false; 6];
+                for (idx, other) in self.agents.iter().enumerate() {
+                    if idx == agent_idx || other.fading_out {
+                        continue;
+                    }
+                    if let Some(pad_idx) = Self::reserved_activity_pad(other) {
+                        occupied[pad_idx] = true;
+                    }
+                }
+
+                if let Some(existing_idx) = Self::reserved_activity_pad(agent) {
+                    if !occupied[existing_idx] {
+                        return Some(AnchorTarget::ActivityPad(existing_idx));
+                    }
+                }
+
+                if !occupied[agent.preferred_activity_pad] {
+                    return Some(AnchorTarget::ActivityPad(agent.preferred_activity_pad));
+                }
+
+                let mut free_pads: Vec<usize> = occupied
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(idx, used)| (!used).then_some(idx))
+                    .collect();
+
+                free_pads.sort_by_key(|idx| {
+                    (
+                        manhattan_distance(agent.walk_anchor, pads[*idx]),
+                        *idx,
+                    )
+                });
+
+                free_pads
+                    .first()
+                    .copied()
+                    .map(AnchorTarget::ActivityPad)
+            }
+        }
+    }
+
+    fn plan_route(map: &OfficeMap, start: GridPos, goal: GridPos) -> Option<Vec<GridPos>> {
+        astar(
+            &start,
+            |pos| map.neighbors(*pos),
+            |pos| manhattan_distance(*pos, goal),
+            |pos| *pos == goal,
+        )
+        .map(|(path, _)| path)
+    }
+
+    fn apply_desired_target(
+        &mut self,
+        agent_idx: usize,
+        desired_target: Option<AnchorTarget>,
+        map: &OfficeMap,
+    ) {
+        let Some(desired_target) = desired_target else {
+            return;
+        };
+
+        let current_target = Self::current_target(&self.agents[agent_idx]);
+        let goal = Self::target_anchor(&self.agents[agent_idx], desired_target);
+
+        if let Some(walk) = &mut self.agents[agent_idx].walk {
+            if desired_target == walk.target {
+                walk.pending_target = None;
+                walk.pending_ticks = 0;
+            } else if walk.pending_target == Some(desired_target) {
+                walk.pending_ticks = walk.pending_ticks.saturating_add(1);
+            } else {
+                walk.pending_target = Some(desired_target);
+                walk.pending_ticks = 1;
+            }
+            return;
+        }
+
+        if desired_target == current_target || self.agents[agent_idx].walk_anchor == goal {
+            return;
+        }
+
+        if let Some(path) = Self::plan_route(map, self.agents[agent_idx].walk_anchor, goal) {
+            if path.len() > 1 {
+                self.agents[agent_idx].walk = Some(WalkState {
+                    target: desired_target,
+                    path,
+                    next_idx: 1,
+                    ticks_until_step: WALK_TICKS_PER_CELL,
+                    frame: 0,
+                    pending_target: None,
+                    pending_ticks: 0,
+                });
+            } else {
+                self.agents[agent_idx].walk_anchor = goal;
+            }
+        }
+    }
+
+    fn sync_walking_targets(&mut self) {
+        let map = OfficeMap::from_layout();
+        let desired_targets: Vec<Option<AnchorTarget>> = (0..self.agents.len())
+            .map(|idx| self.desired_target_for_agent(idx))
+            .collect();
+
+        for (idx, desired_target) in desired_targets.into_iter().enumerate() {
+            self.apply_desired_target(idx, desired_target, &map);
+        }
+    }
+
+    fn reroute_walk_if_ready(&mut self, agent_idx: usize, map: &OfficeMap) {
+        let Some((desired_target, start)) = self.agents[agent_idx]
+            .walk
+            .as_ref()
+            .and_then(|walk| {
+                (walk.pending_ticks >= REROUTE_STABILITY_TICKS
+                    && walk.ticks_until_step == WALK_TICKS_PER_CELL)
+                    .then_some((walk.pending_target?, self.agents[agent_idx].walk_anchor))
+            })
+        else {
+            return;
+        };
+
+        let goal = Self::target_anchor(&self.agents[agent_idx], desired_target);
+        if let Some(path) = Self::plan_route(map, start, goal) {
+            if path.len() > 1 {
+                if let Some(walk) = &mut self.agents[agent_idx].walk {
+                    walk.target = desired_target;
+                    walk.path = path;
+                    walk.next_idx = 1;
+                    walk.ticks_until_step = WALK_TICKS_PER_CELL;
+                    walk.frame = 0;
+                    walk.pending_target = None;
+                    walk.pending_ticks = 0;
+                }
+            } else {
+                self.agents[agent_idx].walk_anchor = goal;
+                self.agents[agent_idx].walk = None;
+            }
+        }
+    }
+
+    fn advance_walking(&mut self) {
+        let map = OfficeMap::from_layout();
+        for idx in 0..self.agents.len() {
+            self.reroute_walk_if_ready(idx, &map);
+
+            let mut completed = false;
+            let agent = &mut self.agents[idx];
+            if let Some(walk) = &mut agent.walk {
+                walk.ticks_until_step = walk.ticks_until_step.saturating_sub(1);
+                if walk.ticks_until_step == 0 {
+                    if let Some(next_anchor) = walk.path.get(walk.next_idx).copied() {
+                        agent.walk_anchor = next_anchor;
+                        walk.next_idx += 1;
+                        walk.frame = (walk.frame + 1) % 2;
+                    }
+
+                    if walk.next_idx >= walk.path.len() {
+                        completed = true;
+                    } else {
+                        walk.ticks_until_step = WALK_TICKS_PER_CELL;
+                    }
+                }
+            }
+
+            if completed {
+                agent.walk = None;
+            }
+        }
+    }
+
     /// Handle a filesystem event for a changed JSONL file.
     ///
     /// If the path matches an existing agent's `jsonl_path`, reads new lines and
@@ -662,6 +927,7 @@ impl App {
                     break;
                 }
             }
+            self.sync_walking_targets();
         } else {
             // New agent discovered — extract raw cwd and project name from JSONL
             let raw_cwd: Option<PathBuf> = lines
@@ -720,6 +986,8 @@ impl App {
             let mut agent = AgentState::from_session(&info, suffix);
             // Override hash-based persona with pool-drawn persona
             agent.persona = self.next_persona();
+            Self::assign_agent_layout(&mut agent, self.allocate_desk_slot());
+            agent.preferred_activity_pad = agent.persona % activity_pads().len();
 
             // Set initial state from the lines just read
             for line in lines.iter().rev() {
@@ -733,6 +1001,7 @@ impl App {
             }
 
             self.agents.push(agent);
+            self.sync_walking_targets();
         }
     }
 
@@ -894,8 +1163,12 @@ impl App {
                     && !agent.fading_out
                 {
                     agent.fading_out = true;
+                    agent.walk = None;
                 }
             }
+
+            self.sync_walking_targets();
+            self.advance_walking();
 
             // Bubble timer countdown and blink cycle
             for agent in &mut self.agents {
@@ -907,8 +1180,12 @@ impl App {
                     }
                 }
                 // Blink for 1 tick every ~40 ticks (4 seconds at 10Hz)
-                let blink_phase = self.tick_counter.wrapping_add(agent.blink_offset);
-                agent.is_blinking = blink_phase % 40 == 0;
+                if agent.walk.is_some() {
+                    agent.is_blinking = false;
+                } else {
+                    let blink_phase = self.tick_counter.wrapping_add(agent.blink_offset);
+                    agent.is_blinking = blink_phase % 40 == 0;
+                }
             }
             self.tick_counter = self.tick_counter.wrapping_add(1);
 
@@ -929,10 +1206,11 @@ impl App {
             self.agents
                 .retain(|a| !(a.fading_out && a.fade_progress <= 0.0));
 
-            // Advance mock events — runtime flag (not compile-time), works in release builds
             if self.config.debug {
                 self.advance_mock_events();
+                self.sync_walking_targets();
             }
+
         }
     }
 }

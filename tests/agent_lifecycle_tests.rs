@@ -17,6 +17,7 @@ use office_minions::app::{
     MAX_AGENTS, REMOVAL_TIMEOUT_TICKS,
 };
 use office_minions::jsonl::SessionInfo;
+use office_minions::render::office::{AnchorTarget, activity_pads, desk_anchor};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -57,6 +58,12 @@ fn write_temp_jsonl(content: &str) -> (tempfile::NamedTempFile, PathBuf) {
     writeln!(f, "{content}").unwrap();
     let path = f.path().to_path_buf();
     (f, path)
+}
+
+fn append_jsonl(file: &mut tempfile::NamedTempFile, content: &str) {
+    use std::io::Write;
+    writeln!(file, "{content}").unwrap();
+    file.flush().unwrap();
 }
 
 // ---------------------------------------------------------------------------
@@ -353,6 +360,72 @@ fn test_handle_fs_event_creates_new() {
     drop(temp_file);
 }
 
+#[test]
+fn walking_route_created_on_state_change() {
+    let (temp_file, path) = write_temp_jsonl(
+        r#"{"type":"assistant","cwd":"/projects/walker","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cargo test"}}]}}"#,
+    );
+
+    let info = fake_session("walker", false);
+    let mut agent = AgentState::from_session(&info, None);
+    agent.jsonl_path = Some(path.clone());
+    agent.desk_slot = 0;
+    agent.walk_anchor = desk_anchor(0);
+    agent.preferred_activity_pad = 2;
+
+    let mut app = make_office_app(vec![agent]);
+    app.handle_fs_event(path.clone());
+
+    let agent = &app.agents[0];
+    let walk = agent.walk.as_ref().expect("expected a walking route");
+    assert_eq!(agent.activity, ToolActivity::Running);
+    assert_eq!(walk.target, AnchorTarget::ActivityPad(2));
+    assert_eq!(walk.path.first(), Some(&desk_anchor(0)));
+    assert_eq!(walk.path.last(), Some(&activity_pads()[2]));
+    assert!(walk.path.len() > 1, "route should leave the desk");
+
+    drop(temp_file);
+}
+
+#[test]
+fn walking_reroute_after_stability_window() {
+    let (mut temp_file, path) = write_temp_jsonl(
+        r#"{"type":"assistant","cwd":"/projects/walker","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cargo test"}}]}}"#,
+    );
+
+    let info = fake_session("walker", false);
+    let mut agent = AgentState::from_session(&info, None);
+    agent.jsonl_path = Some(path.clone());
+    agent.desk_slot = 0;
+    agent.walk_anchor = desk_anchor(0);
+    agent.preferred_activity_pad = 0;
+
+    let mut app = make_office_app(vec![agent]);
+    app.handle_fs_event(path.clone());
+    let original_target = app.agents[0].walk.as_ref().unwrap().target;
+
+    app.tick();
+    append_jsonl(&mut temp_file, r#"{"type":"user","cwd":"/projects/walker"}"#);
+    app.handle_fs_event(path.clone());
+
+    let walk = app.agents[0].walk.as_ref().expect("walk should still be active");
+    assert_eq!(walk.target, original_target);
+    assert_eq!(walk.pending_target, Some(AnchorTarget::Desk));
+    assert_eq!(walk.pending_ticks, 1);
+
+    app.tick();
+    assert_eq!(app.agents[0].walk.as_ref().unwrap().target, original_target);
+    app.tick();
+    assert_eq!(app.agents[0].walk.as_ref().unwrap().target, original_target);
+
+    let anchor_after_step = app.agents[0].walk_anchor;
+    app.tick();
+
+    let rerouted = app.agents[0].walk.as_ref().expect("expected rerouted walk");
+    assert_eq!(rerouted.target, AnchorTarget::Desk);
+    assert_eq!(rerouted.path.first(), Some(&anchor_after_step));
+}
+
 // ---------------------------------------------------------------------------
 // App struct fields (compile-time validation)
 // ---------------------------------------------------------------------------
@@ -379,6 +452,10 @@ fn test_agent_state_has_lifecycle_fields() {
     let _: &Option<PathBuf> = &agent.jsonl_path;
     let _: &u32 = &agent.idle_ticks;
     let _: &bool = &agent.is_subagent;
+    let _: &usize = &agent.desk_slot;
+    let _: &_ = &agent.walk_anchor;
+    let _: &usize = &agent.preferred_activity_pad;
+    let _: &Option<_> = &agent.walk;
 }
 
 // ---------------------------------------------------------------------------

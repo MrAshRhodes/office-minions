@@ -1,5 +1,6 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use office_minions::app::{select_phrase, App, AppConfig, AppState, AgentState, AgentStatus, CliArgs, FilterMode, ToolActivity, FRAME_RATE, SIM_TICK, FADE_TICKS, FLASH_TICKS};
+use office_minions::app::{select_phrase, App, AppConfig, AppState, AgentState, AgentStatus, CliArgs, FilterMode, ToolActivity, WalkState, FRAME_RATE, SIM_TICK, FADE_TICKS, FLASH_TICKS, WALK_TICKS_PER_CELL};
+use office_minions::render::office::{AnchorTarget, OfficeMap, desk_anchor, manhattan_distance};
 use std::time::Duration;
 
 #[test]
@@ -297,8 +298,27 @@ fn make_office_app(agents: Vec<AgentState>) -> App {
     );
     // Reset tick_counter to 0 and set agents
     app.tick_counter = 0;
+    app.config.filter_mode = FilterMode::All;
     app.agents = agents;
     app
+}
+
+fn simple_walk_path(desk_slot: usize) -> Vec<office_minions::render::office::GridPos> {
+    let map = OfficeMap::from_layout();
+    let start = desk_anchor(desk_slot);
+    let first = map
+        .neighbors(start)
+        .into_iter()
+        .map(|(next, _)| next)
+        .find(|next| manhattan_distance(start, *next) == 1)
+        .expect("expected at least one walkable neighbor from desk");
+    let second = map
+        .neighbors(first)
+        .into_iter()
+        .map(|(next, _)| next)
+        .find(|next| *next != start && manhattan_distance(first, *next) == 1)
+        .expect("expected a second walkable step");
+    vec![start, first, second]
 }
 
 #[test]
@@ -329,8 +349,8 @@ fn test_blink_cycle_activates() {
 #[test]
 fn test_blink_offset_staggers_agents() {
     // Two agents with different offsets should blink at different times
-    let mut agent_a = AgentState::new("agent-alpha".to_string(), AgentStatus::Working);
-    let mut agent_b = AgentState::new("agent-beta".to_string(), AgentStatus::Working);
+    let mut agent_a = AgentState::new("agent-alpha".to_string(), AgentStatus::Idle);
+    let mut agent_b = AgentState::new("agent-beta".to_string(), AgentStatus::Idle);
     // Force different offsets that are guaranteed to differ
     agent_a.blink_offset = 0;
     agent_b.blink_offset = 20; // 20 apart, will never coincide in same 40-tick window
@@ -365,6 +385,92 @@ fn test_blink_offset_staggers_agents() {
     assert!(
         !blink_ticks_b.is_empty(),
         "Agent B should blink at least once in 80 ticks"
+    );
+}
+
+#[test]
+fn walking_advances_every_three_ticks() {
+    let path = simple_walk_path(0);
+    let mut agent = AgentState::new("walker".to_string(), AgentStatus::Working);
+    agent.desk_slot = 0;
+    agent.walk_anchor = path[0];
+    agent.walk = Some(WalkState {
+        target: AnchorTarget::ActivityPad(0),
+        path: path.clone(),
+        next_idx: 1,
+        ticks_until_step: WALK_TICKS_PER_CELL,
+        frame: 0,
+        pending_target: None,
+        pending_ticks: 0,
+    });
+
+    let mut app = make_office_app(vec![agent]);
+    app.tick();
+    assert_eq!(app.agents[0].walk_anchor, path[0]);
+    app.tick();
+    assert_eq!(app.agents[0].walk_anchor, path[0]);
+    app.tick();
+    assert_eq!(app.agents[0].walk_anchor, path[1]);
+    assert_eq!(manhattan_distance(path[0], path[1]), 1);
+
+    app.tick();
+    assert_eq!(app.agents[0].walk_anchor, path[1]);
+    app.tick();
+    assert_eq!(app.agents[0].walk_anchor, path[1]);
+    app.tick();
+    assert_eq!(app.agents[0].walk_anchor, path[2]);
+    assert_eq!(manhattan_distance(path[1], path[2]), 1);
+    assert!(app.agents[0].walk.is_none(), "walk should complete at the goal");
+}
+
+#[test]
+fn blink_resumes_after_walk_completion() {
+    let path = simple_walk_path(0);
+
+    let mut moving_agent = AgentState::new("mid-walk".to_string(), AgentStatus::Working);
+    moving_agent.desk_slot = 0;
+    moving_agent.walk_anchor = path[0];
+    moving_agent.blink_offset = 39;
+    moving_agent.walk = Some(WalkState {
+        target: AnchorTarget::ActivityPad(0),
+        path: path[..2].to_vec(),
+        next_idx: 1,
+        ticks_until_step: 2,
+        frame: 0,
+        pending_target: None,
+        pending_ticks: 0,
+    });
+
+    let mut moving_app = make_office_app(vec![moving_agent]);
+    moving_app.tick_counter = 1;
+    moving_app.tick();
+    assert!(moving_app.agents[0].walk.is_some(), "agent should still be moving");
+    assert!(
+        !moving_app.agents[0].is_blinking,
+        "blink should stay suppressed while the walk is in flight"
+    );
+
+    let mut arriving_agent = AgentState::new("arriving".to_string(), AgentStatus::Working);
+    arriving_agent.desk_slot = 0;
+    arriving_agent.walk_anchor = path[0];
+    arriving_agent.blink_offset = 39;
+    arriving_agent.walk = Some(WalkState {
+        target: AnchorTarget::ActivityPad(0),
+        path: path[..2].to_vec(),
+        next_idx: 1,
+        ticks_until_step: 1,
+        frame: 0,
+        pending_target: None,
+        pending_ticks: 0,
+    });
+
+    let mut arriving_app = make_office_app(vec![arriving_agent]);
+    arriving_app.tick_counter = 1;
+    arriving_app.tick();
+    assert!(arriving_app.agents[0].walk.is_none(), "walk should complete on this tick");
+    assert!(
+        arriving_app.agents[0].is_blinking,
+        "normal blink cadence should resume once the walk completes"
     );
 }
 
