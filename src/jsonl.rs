@@ -24,8 +24,10 @@ use crate::app::ToolActivity;
 pub struct SessionInfo {
     /// Absolute path to the JSONL file
     pub jsonl_path: PathBuf,
-    /// Project name derived from the `cwd` field in the JSONL
+    /// Project name derived from the `cwd` field in the JSONL (basename only, for display)
     pub project_name: String,
+    /// Full working directory path extracted from the JSONL (for filtering)
+    pub cwd: Option<PathBuf>,
     /// Whether this is a subagent session (path pattern: */subagents/agent-*.jsonl)
     pub is_subagent: bool,
     /// File modification time (from filesystem metadata)
@@ -39,14 +41,30 @@ pub struct SessionInfo {
 /// Walk `base` directory recursively (depth ≤ 4) and return all JSONL session files
 /// whose modification time is within `max_age` of now.
 ///
-/// Skips `*.meta.json` files. Results are sorted by last_modified descending
-/// and limited to 8 entries (matches the 8-desk layout of the office).
+/// Skips `*.meta.json` files. Results are filtered by `filter_mode` (canonical cwd
+/// comparison) BEFORE the sort and truncate — so filtered-out sessions never steal
+/// desk slots. Results are sorted by last_modified descending and limited to 8 entries.
 ///
 /// The project name for each session is extracted from the `cwd` field in the
-/// last non-empty line of the JSONL file — see Pitfall 4 in RESEARCH.md.
-pub fn scan_claude_projects(base: &Path, max_age: Duration) -> Vec<SessionInfo> {
+/// JSONL file — see Pitfall 4 in RESEARCH.md.
+pub fn scan_claude_projects(
+    base: &Path,
+    max_age: Duration,
+    filter_mode: &crate::app::FilterMode,
+) -> Vec<SessionInfo> {
     let mut sessions: Vec<SessionInfo> = Vec::new();
     collect_jsonl_files(base, 0, 4, max_age, &mut sessions);
+
+    // Filter by cwd BEFORE sort and truncate (locked decision: filter before truncate(8))
+    if let crate::app::FilterMode::Cwd(filter_path) = filter_mode {
+        sessions.retain(|s| {
+            s.cwd
+                .as_ref()
+                .and_then(|p| std::fs::canonicalize(p).ok())
+                .map(|canonical| &canonical == filter_path)
+                .unwrap_or(false) // missing cwd = exclude
+        });
+    }
 
     // Sort by last_modified descending (most recently active first)
     sessions.sort_by(|a, b| b.last_modified.cmp(&a.last_modified));
@@ -88,12 +106,18 @@ fn collect_jsonl_files(
                 Ok(t) => t,
                 Err(_) => continue,
             };
-            // Extract project name from cwd inside the file
-            let project_name = extract_project_name_from_file(&path);
+            // Extract cwd and project name from inside the file
+            let cwd = extract_cwd_from_file(&path);
+            let project_name = cwd
+                .as_ref()
+                .and_then(|p| p.to_str())
+                .map(|s| project_name_from_cwd(s))
+                .unwrap_or_else(|| "unknown".to_string());
             let is_subagent = is_subagent_path(&path);
             out.push(SessionInfo {
                 jsonl_path: path,
                 project_name,
+                cwd,
                 is_subagent,
                 last_modified,
             });
@@ -101,28 +125,29 @@ fn collect_jsonl_files(
     }
 }
 
-/// Read the last non-empty line of a JSONL file and extract the `cwd` field.
-/// Falls back to "unknown" if the file is unreadable or cwd is absent.
-fn extract_project_name_from_file(path: &Path) -> String {
-    let content = match fs::read_to_string(path) {
-        Ok(c) => c,
-        Err(_) => return "unknown".to_string(),
-    };
-    // Scan backwards for the last non-empty line
+/// Scan ALL lines of a JSONL file (backwards) looking for a `cwd` field.
+///
+/// Returns `Some(PathBuf)` from the first line (scanning back-to-front) that
+/// contains a parseable JSON object with a `cwd` string field. Returns `None`
+/// if the file is unreadable or no line contains a `cwd` field.
+///
+/// Scanning all lines (not just the last parseable one) avoids Pitfall 4 from
+/// RESEARCH.md: the last line of a session file may be a `progress` entry that
+/// does not carry a `cwd` field.
+pub fn extract_cwd_from_file(path: &Path) -> Option<PathBuf> {
+    let content = fs::read_to_string(path).ok()?;
     for line in content.lines().rev() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
         }
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(trimmed) {
-            if let Some(cwd) = v["cwd"].as_str() {
-                return project_name_from_cwd(cwd);
+            if let Some(cwd_str) = v["cwd"].as_str() {
+                return Some(PathBuf::from(cwd_str));
             }
         }
-        // Stop after first parseable non-empty line (scanning from the end)
-        break;
     }
-    "unknown".to_string()
+    None
 }
 
 // ---------------------------------------------------------------------------

@@ -13,8 +13,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
 use office_minions::app::{
-    AgentState, AgentStatus, App, AppState, ToolActivity, IDLE_TIMEOUT_TICKS, MAX_AGENTS,
-    REMOVAL_TIMEOUT_TICKS,
+    AgentState, AgentStatus, App, AppState, FilterMode, ToolActivity, IDLE_TIMEOUT_TICKS,
+    MAX_AGENTS, REMOVAL_TIMEOUT_TICKS,
 };
 use office_minions::jsonl::SessionInfo;
 
@@ -23,6 +23,7 @@ use office_minions::jsonl::SessionInfo;
 // ---------------------------------------------------------------------------
 
 /// Build an App in Office state with no watcher (unit-test safe).
+/// Uses FilterMode::All so handle_fs_event tests are not gated by the CWD filter.
 fn make_office_app(agents: Vec<AgentState>) -> App {
     let past = Instant::now() - Duration::from_millis(800);
     let mut app = App::with_splash_start(past);
@@ -32,6 +33,8 @@ fn make_office_app(agents: Vec<AgentState>) -> App {
     assert!(matches!(app.state, AppState::Office));
     app.tick_counter = 0;
     app.agents = agents;
+    // Use FilterMode::All so tests creating agents with arbitrary cwds pass the filter
+    app.config.filter_mode = FilterMode::All;
     app
 }
 
@@ -40,6 +43,7 @@ fn fake_session(project_name: &str, is_subagent: bool) -> SessionInfo {
     SessionInfo {
         jsonl_path: PathBuf::from(format!("/fake/.claude/projects/{project_name}/session.jsonl")),
         project_name: project_name.to_string(),
+        cwd: None,
         is_subagent,
         last_modified: SystemTime::now(),
     }

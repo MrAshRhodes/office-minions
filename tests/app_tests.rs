@@ -1,5 +1,5 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use office_minions::app::{select_phrase, App, AppConfig, AppState, AgentState, AgentStatus, CliArgs, ToolActivity, FRAME_RATE, SIM_TICK, FADE_TICKS, FLASH_TICKS};
+use office_minions::app::{select_phrase, App, AppConfig, AppState, AgentState, AgentStatus, CliArgs, FilterMode, ToolActivity, FRAME_RATE, SIM_TICK, FADE_TICKS, FLASH_TICKS};
 use std::time::Duration;
 
 #[test]
@@ -866,5 +866,85 @@ fn test_splash_fade_transitions_to_office() {
         matches!(app.state, AppState::Office),
         "App should transition to Office after SplashFade duration, got: {:?}",
         app.state
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6 Plan 01: FilterMode CLI flags and AppConfig tests (Task 1)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_cli_no_flags_default_mode() {
+    use clap::Parser;
+    let result = CliArgs::try_parse_from(["office-minions"]);
+    assert!(result.is_ok(), "Default invocation (no flags) should succeed");
+    let args = result.unwrap();
+    assert!(!args.all, "Default: --all should be false");
+    assert!(args.project_dir.is_none(), "Default: --project-dir should be None");
+}
+
+#[test]
+fn test_cli_all_flag_sets_all_true() {
+    use clap::Parser;
+    let result = CliArgs::try_parse_from(["office-minions", "--all"]);
+    assert!(result.is_ok(), "--all flag should be accepted, got: {:?}", result.err());
+    let args = result.unwrap();
+    assert!(args.all, "--all flag should set all=true");
+}
+
+#[test]
+fn test_cli_project_dir_flag_sets_path() {
+    use clap::Parser;
+    let result = CliArgs::try_parse_from(["office-minions", "--project-dir", "/tmp"]);
+    assert!(result.is_ok(), "--project-dir /tmp should be accepted, got: {:?}", result.err());
+    let args = result.unwrap();
+    assert!(args.project_dir.is_some(), "--project-dir should set project_dir to Some");
+}
+
+#[test]
+fn test_cli_all_and_project_dir_conflict() {
+    use clap::Parser;
+    let result = CliArgs::try_parse_from(["office-minions", "--all", "--project-dir", "/tmp"]);
+    assert!(
+        result.is_err(),
+        "--all and --project-dir should conflict and return an error, but succeeded"
+    );
+}
+
+#[test]
+fn test_filter_mode_enum_exists() {
+    // FilterMode::All variant
+    let mode_all = FilterMode::All;
+    assert!(matches!(mode_all, FilterMode::All));
+
+    // FilterMode::Cwd variant
+    let path = std::path::PathBuf::from("/tmp");
+    let mode_cwd = FilterMode::Cwd(path);
+    assert!(matches!(mode_cwd, FilterMode::Cwd(_)));
+}
+
+#[test]
+fn test_appconfig_has_filter_mode() {
+    // AppConfig default should have FilterMode set (Cwd or All variant)
+    let config = AppConfig::default();
+    // Just verify the field exists and is either Cwd or All
+    match &config.filter_mode {
+        FilterMode::Cwd(_) => {} // expected default
+        FilterMode::All => {} // also acceptable
+    }
+}
+
+#[test]
+fn test_help_text_contains_all_and_project_dir() {
+    use clap::CommandFactory;
+    let mut cmd = CliArgs::command();
+    let help_text = format!("{}", cmd.render_help());
+    assert!(
+        help_text.contains("all"),
+        "Help text should contain --all flag, got: {help_text}"
+    );
+    assert!(
+        help_text.contains("project-dir"),
+        "Help text should contain --project-dir flag, got: {help_text}"
     );
 }

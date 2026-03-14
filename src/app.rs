@@ -44,6 +44,22 @@ pub const MAX_AGENTS: usize = 8;
 // CLI argument parsing
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// FilterMode
+// ---------------------------------------------------------------------------
+
+/// Determines which agent sessions are shown in the office.
+///
+/// `Cwd(path)` — show only sessions whose canonical `cwd` matches `path`.
+/// `All` — show sessions from all projects (v1.0 behavior; activated by `--all`).
+#[derive(Debug, Clone)]
+pub enum FilterMode {
+    /// Filter to sessions whose cwd canonicalizes to this path.
+    Cwd(std::path::PathBuf),
+    /// Show all sessions regardless of cwd.
+    All,
+}
+
 /// Validate that max_agents is in the range 1..=16 for the --max-agents flag.
 fn parse_max_agents(s: &str) -> Result<usize, String> {
     let n: usize = s
@@ -80,6 +96,14 @@ pub struct CliArgs {
     /// Show demo agents (for screenshots and demos; works in release builds)
     #[arg(long)]
     pub debug: bool,
+
+    /// Show agents from all projects (overrides default CWD filtering)
+    #[arg(long, conflicts_with = "project_dir")]
+    pub all: bool,
+
+    /// Show agents from this project directory only (default: current directory)
+    #[arg(long, value_name = "PATH", conflicts_with = "all")]
+    pub project_dir: Option<PathBuf>,
 }
 
 // ---------------------------------------------------------------------------
@@ -102,6 +126,8 @@ pub struct AppConfig {
     /// If true, load demo agents instead of starting the real filesystem watcher.
     /// Replaces the old `#[cfg(debug_assertions)]` gate — works in release builds.
     pub debug: bool,
+    /// Which sessions to show: filtered by cwd (default) or all projects.
+    pub filter_mode: FilterMode,
 }
 
 impl Default for AppConfig {
@@ -111,6 +137,9 @@ impl Default for AppConfig {
             no_splash: false,
             max_agents: MAX_AGENTS,
             debug: false,
+            filter_mode: FilterMode::Cwd(
+                std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
+            ),
         }
     }
 }
@@ -397,8 +426,12 @@ impl App {
                 PathBuf::from(home).join(".claude").join("projects")
             });
 
-            // Startup scan: find sessions active in the last 5 minutes
-            let sessions = jsonl::scan_claude_projects(&watch_dir, Duration::from_secs(300));
+            // Startup scan: find sessions active in the last 5 minutes, filtered by mode
+            let sessions = jsonl::scan_claude_projects(
+                &watch_dir,
+                Duration::from_secs(300),
+                &config.filter_mode,
+            );
 
             // Build agents with dedup suffixes
             let mut name_counts: HashMap<String, usize> = HashMap::new();
@@ -514,11 +547,28 @@ impl App {
                 }
             }
         } else {
-            // New agent discovered — extract project name from JSONL cwd field
-            let project_name = lines
+            // New agent discovered — extract raw cwd and project name from JSONL
+            let raw_cwd: Option<PathBuf> = lines
                 .iter()
                 .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
-                .find_map(|v| v["cwd"].as_str().map(|s| jsonl::project_name_from_cwd(s)))
+                .find_map(|v| v["cwd"].as_str().map(|s| PathBuf::from(s)));
+
+            // Filter guard: reject new agents whose cwd does not match the active filter
+            if let FilterMode::Cwd(filter_path) = &self.config.filter_mode {
+                let matches = raw_cwd
+                    .as_ref()
+                    .and_then(|p| std::fs::canonicalize(p).ok())
+                    .map(|canonical| &canonical == filter_path)
+                    .unwrap_or(false);
+                if !matches {
+                    return;
+                }
+            }
+
+            let project_name = raw_cwd
+                .as_ref()
+                .and_then(|p| p.to_str())
+                .map(|s| jsonl::project_name_from_cwd(s))
                 .unwrap_or_else(|| "unknown".to_string());
 
             let is_subagent = jsonl::is_subagent_path(&path);
@@ -547,6 +597,7 @@ impl App {
             let info = SessionInfo {
                 jsonl_path: path.clone(),
                 project_name,
+                cwd: raw_cwd.clone(),
                 is_subagent,
                 last_modified: std::time::SystemTime::now(),
             };

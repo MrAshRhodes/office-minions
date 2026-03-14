@@ -1,14 +1,14 @@
-/// Unit tests for JSONL parsing and session discovery (Plan 04-01)
+/// Unit tests for JSONL parsing and session discovery (Plan 04-01, 06-01)
 ///
 /// Covers: parse_tool_event, map_tool, project_name_from_cwd, is_subagent_path,
-/// read_new_lines, is_recent, and scan_claude_projects.
+/// read_new_lines, is_recent, scan_claude_projects, extract_cwd_from_file, FilterMode filtering.
 use std::io::Write as IoWrite;
 use std::time::Duration;
 
-use office_minions::app::ToolActivity;
+use office_minions::app::{FilterMode, ToolActivity};
 use office_minions::jsonl::{
-    is_recent, is_subagent_path, map_tool, parse_tool_event, project_name_from_cwd, read_new_lines,
-    scan_claude_projects,
+    extract_cwd_from_file, is_recent, is_subagent_path, map_tool, parse_tool_event,
+    project_name_from_cwd, read_new_lines, scan_claude_projects,
 };
 
 // ---------------------------------------------------------------------------
@@ -284,7 +284,8 @@ fn test_scan_claude_projects() {
     fs::write(&sub_jsonl, format!("{sub_line}\n")).unwrap();
 
     // Scan with 5-minute max age — both files were just written so should be found
-    let sessions = scan_claude_projects(base, Duration::from_secs(300));
+    // Use FilterMode::All to match v1.0 behavior for this existing test
+    let sessions = scan_claude_projects(base, Duration::from_secs(300), &FilterMode::All);
 
     assert!(
         !sessions.is_empty(),
@@ -308,9 +309,199 @@ fn test_scan_claude_projects() {
     assert!(has_parent, "Expected at least one non-subagent session");
 
     // Scan with 0 seconds max age — nothing should be returned
-    let sessions_stale = scan_claude_projects(base, Duration::from_secs(0));
+    let sessions_stale = scan_claude_projects(base, Duration::from_secs(0), &FilterMode::All);
     assert!(
         sessions_stale.is_empty(),
         "Expected no sessions with 0-second max age"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6 Plan 01: extract_cwd_from_file and FilterMode-aware scan (Task 1)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_extract_cwd_from_file_finds_cwd() {
+    use std::fs;
+    let tmpdir = tempfile::TempDir::new().expect("tempdir");
+    let path = tmpdir.path().join("session.jsonl");
+    let line = r#"{"type":"assistant","cwd":"/Users/ashley/my-project","sessionId":"abc"}"#;
+    fs::write(&path, format!("{line}\n")).unwrap();
+
+    let cwd = extract_cwd_from_file(&path);
+    assert!(cwd.is_some(), "extract_cwd_from_file should return Some when cwd field is present");
+    let cwd_path = cwd.unwrap();
+    assert_eq!(
+        cwd_path,
+        std::path::PathBuf::from("/Users/ashley/my-project"),
+        "Extracted cwd should match the JSON cwd field"
+    );
+}
+
+#[test]
+fn test_extract_cwd_from_file_scans_all_lines() {
+    // cwd is in the FIRST line, not the last — function must scan all lines backwards
+    use std::fs;
+    let tmpdir = tempfile::TempDir::new().expect("tempdir");
+    let path = tmpdir.path().join("session.jsonl");
+    // First line has cwd, later lines do not
+    let content = concat!(
+        r#"{"type":"user","cwd":"/Users/ashley/scan-test","sessionId":"abc"}"#, "\n",
+        r#"{"type":"progress","toolUseId":"x"}"#, "\n",
+        r#"{"type":"result","output":"done"}"#, "\n",
+    );
+    fs::write(&path, content).unwrap();
+
+    let cwd = extract_cwd_from_file(&path);
+    assert!(cwd.is_some(), "extract_cwd_from_file should find cwd even if not in last line");
+}
+
+#[test]
+fn test_extract_cwd_from_file_returns_none_when_missing() {
+    use std::fs;
+    let tmpdir = tempfile::TempDir::new().expect("tempdir");
+    let path = tmpdir.path().join("no_cwd.jsonl");
+    let content = concat!(
+        r#"{"type":"progress","toolUseId":"x"}"#, "\n",
+        r#"{"type":"result","output":"done"}"#, "\n",
+    );
+    fs::write(&path, content).unwrap();
+
+    let cwd = extract_cwd_from_file(&path);
+    assert!(cwd.is_none(), "extract_cwd_from_file should return None when no cwd field exists");
+}
+
+#[test]
+fn test_session_info_has_cwd_field() {
+    use std::fs;
+    let tmpdir = tempfile::TempDir::new().expect("tempdir");
+    let base = tmpdir.path();
+    let proj_dir = base.join("-Users-ashley-my-project");
+    fs::create_dir_all(&proj_dir).unwrap();
+    let jsonl_path = proj_dir.join("abc.jsonl");
+    let line = r#"{"type":"assistant","cwd":"/Users/ashley/my-project","sessionId":"abc","message":{"role":"assistant","content":[]}}"#;
+    fs::write(&jsonl_path, format!("{line}\n")).unwrap();
+
+    let sessions = scan_claude_projects(base, Duration::from_secs(300), &FilterMode::All);
+    assert!(!sessions.is_empty(), "Should find at least one session");
+    // The cwd field should be populated
+    let session = &sessions[0];
+    assert!(
+        session.cwd.is_some(),
+        "SessionInfo.cwd should be populated when cwd is present in JSONL"
+    );
+}
+
+#[test]
+fn test_scan_filtermode_all_returns_all_sessions() {
+    use std::fs;
+    let tmpdir = tempfile::TempDir::new().expect("tempdir");
+    let base = tmpdir.path();
+
+    // Create two sessions with different cwd paths
+    let proj_a = base.join("-Users-ashley-project-a");
+    let proj_b = base.join("-Users-ashley-project-b");
+    fs::create_dir_all(&proj_a).unwrap();
+    fs::create_dir_all(&proj_b).unwrap();
+
+    let line_a = r#"{"type":"assistant","cwd":"/Users/ashley/project-a","sessionId":"aaa","message":{"role":"assistant","content":[]}}"#;
+    let line_b = r#"{"type":"assistant","cwd":"/Users/ashley/project-b","sessionId":"bbb","message":{"role":"assistant","content":[]}}"#;
+    fs::write(proj_a.join("aaa.jsonl"), format!("{line_a}\n")).unwrap();
+    fs::write(proj_b.join("bbb.jsonl"), format!("{line_b}\n")).unwrap();
+
+    // FilterMode::All should return both sessions
+    let sessions = scan_claude_projects(base, Duration::from_secs(300), &FilterMode::All);
+    assert_eq!(sessions.len(), 2, "FilterMode::All should return all sessions");
+}
+
+#[test]
+fn test_scan_filtermode_cwd_matches_exact_path() {
+    use std::fs;
+    let tmpdir = tempfile::TempDir::new().expect("tempdir");
+    let base = tmpdir.path();
+
+    // Create a real directory that we can canonicalize
+    let real_project = tmpdir.path().join("my-real-project");
+    fs::create_dir_all(&real_project).unwrap();
+
+    // Create two sessions: one matching the canonical cwd, one with a different path
+    let proj_dir = base.join("-enc-proj");
+    fs::create_dir_all(&proj_dir).unwrap();
+
+    // Session A matches the canonical path of real_project
+    let canonical_path = std::fs::canonicalize(&real_project).expect("canonicalize");
+    let cwd_a = canonical_path.to_str().unwrap();
+    let line_a = format!(r#"{{"type":"assistant","cwd":"{cwd_a}","sessionId":"aaa","message":{{"role":"assistant","content":[]}}}}"#);
+    fs::write(proj_dir.join("aaa.jsonl"), format!("{line_a}\n")).unwrap();
+
+    // Session B has a completely different cwd
+    let line_b = r#"{"type":"assistant","cwd":"/Users/different/other-project","sessionId":"bbb","message":{"role":"assistant","content":[]}}"#;
+    fs::write(proj_dir.join("bbb.jsonl"), format!("{line_b}\n")).unwrap();
+
+    // Filter to only real_project — should return only session A
+    let filter = FilterMode::Cwd(canonical_path.clone());
+    let sessions = scan_claude_projects(base, Duration::from_secs(300), &filter);
+    assert_eq!(
+        sessions.len(), 1,
+        "FilterMode::Cwd should return only sessions matching the canonical path, got {:?}",
+        sessions.iter().map(|s| &s.project_name).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn test_scan_filtermode_cwd_excludes_missing_cwd_sessions() {
+    use std::fs;
+    let tmpdir = tempfile::TempDir::new().expect("tempdir");
+    let base = tmpdir.path();
+
+    // Create a filter path
+    let real_project = tmpdir.path().join("filter-project");
+    fs::create_dir_all(&real_project).unwrap();
+    let canonical_path = std::fs::canonicalize(&real_project).expect("canonicalize");
+
+    // Create a session WITHOUT a cwd field
+    let proj_dir = base.join("-enc-missing-cwd");
+    fs::create_dir_all(&proj_dir).unwrap();
+    let line_no_cwd = r#"{"type":"progress","toolUseId":"x"}"#;
+    fs::write(proj_dir.join("nocwd.jsonl"), format!("{line_no_cwd}\n")).unwrap();
+
+    // With FilterMode::Cwd active, sessions with missing cwd should be excluded
+    let filter = FilterMode::Cwd(canonical_path);
+    let sessions = scan_claude_projects(base, Duration::from_secs(300), &filter);
+    assert!(
+        sessions.is_empty(),
+        "Sessions with missing cwd should be excluded when FilterMode::Cwd is active"
+    );
+}
+
+#[test]
+fn test_scan_same_basename_different_paths_distinguished() {
+    use std::fs;
+    let tmpdir = tempfile::TempDir::new().expect("tempdir");
+    let base = tmpdir.path();
+
+    // Two sessions with same basename "myapp" but different full paths
+    let real_project = tmpdir.path().join("real-myapp");
+    fs::create_dir_all(&real_project).unwrap();
+    let canonical_path = std::fs::canonicalize(&real_project).expect("canonicalize");
+
+    let proj_dir = base.join("-enc-projects");
+    fs::create_dir_all(&proj_dir).unwrap();
+
+    // Session A: cwd matches canonical_path (e.g., /tmp/xyz/real-myapp)
+    let cwd_a = canonical_path.to_str().unwrap();
+    let line_a = format!(r#"{{"type":"assistant","cwd":"{cwd_a}","sessionId":"aaa","message":{{"role":"assistant","content":[]}}}}"#);
+    fs::write(proj_dir.join("aaa.jsonl"), format!("{line_a}\n")).unwrap();
+
+    // Session B: cwd is /some/other/myapp (same basename, different parent)
+    let line_b = r#"{"type":"assistant","cwd":"/some/other/myapp","sessionId":"bbb","message":{"role":"assistant","content":[]}}"#;
+    fs::write(proj_dir.join("bbb.jsonl"), format!("{line_b}\n")).unwrap();
+
+    // Filter to canonical_path — only session A should match (not session B despite same basename)
+    let filter = FilterMode::Cwd(canonical_path);
+    let sessions = scan_claude_projects(base, Duration::from_secs(300), &filter);
+    assert_eq!(
+        sessions.len(), 1,
+        "Sessions with same basename but different canonical paths must NOT be conflated"
     );
 }
