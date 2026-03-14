@@ -95,9 +95,10 @@ Plans:
   2. Verification evidence ties the Phase 7 summaries to concrete render, test, and manual proof rather than relying on summary frontmatter alone
   3. Any missing or stale proof uncovered during verification is repaired before sign-off
   4. A fresh milestone audit can trace each sprite requirement from roadmap to verification artifact without gaps
-**Plans:** Not planned yet
-Next:
-- [ ] `$gsd-plan-phase 9`
+**Plans:** 1/2 plans complete
+Plans:
+- [x] 09-01-PLAN.md — working sprite evidence matrix and proof-hardening audit
+- [ ] 09-02-PLAN.md — final verdicts, live debug review, and milestone trace refresh
 
 ### Phase 10: Walking Verification and Live Proof
 **Goal**: Rebuild the missing Phase 8 verification record and archive a real filtered-session proof that combines filters, sprites, walking, and moving overlays
@@ -127,5 +128,5 @@ Next:
 | 6. Project Directory Filter | v1.1 | 2/2 | Complete | 2026-03-14 |
 | 7. Sprite Redesign | v1.1 | 4/4 | Complete | 2026-03-14 |
 | 8. Walking Animations | v1.1 | 3/3 | Complete | 2026-03-14 |
-| 9. Sprite Verification Closure | v1.1 | 0 planned | Pending | - |
+| 9. Sprite Verification Closure | v1.1 | 1/2 | In Progress | - |
 | 10. Walking Verification and Live Proof | v1.1 | 0 planned | Pending | - |

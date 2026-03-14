@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Sprite Improvements
-status: awaiting_input
-stopped_at: Phase 7 complete; next action is to plan Phase 8 walking animations
-last_updated: "2026-03-14T14:19:51Z"
-last_activity: "2026-03-14 — Phase 7 completed after visual approval; renderer-fidelity follow-up captured as a todo"
+status: in_progress
+stopped_at: Completed 09-01-PLAN.md; Phase 9 Plan 02 manual sprite review remains
+last_updated: "2026-03-14T17:19:44Z"
+last_activity: "2026-03-14 — Phase 9 Plan 01 built the sprite verification matrix; Plan 02 manual review remains"
 progress:
-  total_phases: 3
-  completed_phases: 2
-  total_plans: 6
-  completed_plans: 6
-  percent: 67
+  total_phases: 5
+  completed_phases: 3
+  total_plans: 11
+  completed_plans: 10
+  percent: 91
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-14)
 
 **Core value:** Users can see at a glance what every running Claude Code agent is doing, represented as animated characters in a charming ASCII office
-**Current focus:** v1.1 Sprite Improvements — prepare Phase 8 walking animations
+**Current focus:** v1.1 Sprite Improvements gap closure — Phase 9 manual sprite review remains before the milestone can be re-archived
 
 ## Current Position
 
-Phase: 8 of 8 (Walking Animations) — ready for planning
-Plan: None yet
-Status: Phase 7 complete; awaiting next planning/execution step
-Last activity: 2026-03-14 — Phase 7 approved and closed; next work is Phase 8 planning
+Phase: 9 of 10 (Sprite Verification Closure) — in progress
+Plan: 01 complete; 02 pending
+Status: Phase 9 in progress; waiting on the final live sprite review in 09-02
+Last activity: 2026-03-14 — built the Phase 7 verification matrix and hardened walk-frame proof
 
-Progress: [███████░░░] 67%
+Progress: [█████████░] 91%
 
 ## Performance Metrics
 
@@ -52,6 +52,10 @@ Progress: [███████░░░] 67%
 | Phase 07-sprite-redesign P02 | 17 | 1 tasks | 1 files |
 | Phase 07-sprite-redesign P03 | 60 | 2 tasks | 2 files |
 | Phase 07-sprite-redesign P04 | 36 | 1 task complete + visual checkpoint | 4 files |
+| Phase 08-walking-animations P01 | 24 | 1 tasks | 4 files |
+| Phase 08-walking-animations P02 | 33 | 2 tasks | 3 files |
+| Phase 08-walking-animations P03 | 3 | 2 tasks | 6 files |
+| Phase 09-sprite-verification-closure P01 | 7 | 1 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -75,6 +79,11 @@ Progress: [███████░░░] 67%
 - [Phase 07-sprite-redesign]: Automated validation now covers the 40-persona roster end-to-end, including a multi-agent 7x7 office render test and a clippy-clean codebase
 - [Phase 07-sprite-redesign]: Status tint now preserves sprite foreground colours and uses a subtle background glow/modifier pass instead of flattening characters into monochrome blocks
 - [Phase 07-sprite-redesign]: Phase 7 was accepted as the terminal-native implementation; higher-fidelity Kitty/Sixel renderer exploration is deferred to a tracked ui todo
+- [Phase 08-walking-animations]: `walk_anchor` is now the render-position source; `desk_slot` remains only the stable identity/fallback for desk ownership
+- [Phase 08-walking-animations]: Labels and speech bubbles clamp inside office bounds while following the moving anchor, avoiding wall rows and the status bar
+- [Phase 08-walking-animations]: Human verification on 2026-03-14 approved the final walking cadence/readability after the nearest-pad routing fix
+- [Phase 09-sprite-verification-closure]: Phase 09-01 keeps SPRITE-01, SPRITE-02, SPRITE-06, and SPRITE-07 as PARTIAL until 09-02 completes the live debug review.
+- [Phase 09-sprite-verification-closure]: Phase 09-01 adds only a walk-frame distinctness unit test; existing dirty Phase 8 files remain untouched and out of scope for the sprite verification closure.
 
 ### Pending Todos
 
@@ -83,11 +92,11 @@ Progress: [███████░░░] 67%
 
 ### Blockers/Concerns
 
-- [Phase 08 planning]: Walking animations are not planned yet; next step is to author the Phase 8 execution plan
-- [Phase 8 pre-condition]: OfficeMap walkable cell bounds must be verified against actual `render/office.rs` constants before building collision grid — a debug render mode (draw walkable cells) is the recommended validation approach
+- [Sandbox]: `.git` is not writable in this environment, so Phase 08-03 and Phase 09-01 task commits, plus the final metadata commits, could not be created
+- [Deferred]: `cargo test` still has timeout failures in `tests/watcher_tests.rs` (`test_watcher_detects_new_jsonl`, `test_watcher_detects_append`); these are unrelated to Phase 08-03 render work
 
 ## Session Continuity
 
-Last session: 2026-03-14T14:19:51Z
-Stopped at: Phase 7 complete; next action is to plan Phase 8 walking animations
+Last session: 2026-03-14T17:19:44Z
+Stopped at: Completed 09-01-PLAN.md; Phase 9 Plan 02 manual sprite review remains
 Resume file: None
