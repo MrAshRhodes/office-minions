@@ -126,7 +126,6 @@ const SUSPENDER: Color = Color::Rgb(0x40, 0x40, 0xC0); // blue suspenders
 const BOWTIE: Color = Color::Rgb(0xB0, 0x20, 0x60);  // magenta bow tie
 
 // Additional colors for personas 15-29
-const HAIR_PINK: Color = Color::Rgb(0xEE, 0x60, 0xA0);   // pink highlights
 const HAIR_GREEN: Color = Color::Rgb(0x20, 0xB0, 0x40);  // green hair
 const HAIR_ORANGE: Color = Color::Rgb(0xE0, 0x70, 0x10); // orange hair
 const VISOR: Color = Color::Rgb(0x40, 0xA0, 0xD0);       // cyan visor
@@ -5418,29 +5417,14 @@ static BUILTIN_WALK_POSES: [[Sprite; 2]; EXISTING_PERSONA_COUNT] = [
 ];
 
 #[derive(Clone, Copy)]
-enum GeneratedStyle {
-    Chibi,
-    Bold,
-    Quirky,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum OfficeAccessory {
-    HairClip,
-    PocketProtector,
-    Beret,
-    Beard,
-    Visor,
-    BackwardsCap,
-    Cardigan,
-    BigGlasses,
+enum BodyTemplate {
+    Standard,
+    Badge,
+    Coat,
     Hoodie,
-    Braids,
-    Goggles,
-    PixelTee,
-    SolderingIron,
-    HardHat,
-    MeasuringTape,
+    Wide,
+    Technician,
+    Satchel,
 }
 
 #[derive(Clone, Copy)]
@@ -5448,9 +5432,12 @@ struct OfficePersonaSpec {
     skin: Color,
     hair: Color,
     shirt: Color,
+    pants: Color,
     accent: Color,
-    style: GeneratedStyle,
-    accessory: OfficeAccessory,
+    secondary: Color,
+    eye: Color,
+    head_rows: [&'static str; 4],
+    body: BodyTemplate,
 }
 
 #[derive(Clone, Copy)]
@@ -5481,121 +5468,166 @@ const OFFICE_PERSONA_SPECS: [OfficePersonaSpec; REGULAR_PERSONA_COUNT - EXISTING
         skin: SKIN_D,
         hair: HAIR_BLACK,
         shirt: SHIRT_PINK,
-        accent: HAIR_PINK,
-        style: GeneratedStyle::Chibi,
-        accessory: OfficeAccessory::HairClip,
+        pants: SHIRT_PURPLE,
+        accent: HAIRCLIP,
+        secondary: SHIRT_PINK,
+        eye: HAIR_BLACK,
+        head_rows: [" hhhha ", "hsssssh", "#essse#", " j#ss# "],
+        body: BodyTemplate::Badge,
     },
     OfficePersonaSpec {
         skin: SKIN_B,
         hair: HAIR_BLACK,
         shirt: SHIRT_CREAM,
+        pants: SHIRT_BROWN,
         accent: POCKET_P,
-        style: GeneratedStyle::Chibi,
-        accessory: OfficeAccessory::PocketProtector,
+        secondary: BADGE,
+        eye: HAIR_BLACK,
+        head_rows: [" HhhhH ", "#sssss#", "#essse#", " #sss# "],
+        body: BodyTemplate::Badge,
     },
     OfficePersonaSpec {
         skin: SKIN_D,
         hair: HAIR_BLONDE,
         shirt: SHIRT_PURPLE,
+        pants: SHIRT_GREY,
         accent: BERET,
-        style: GeneratedStyle::Chibi,
-        accessory: OfficeAccessory::Beret,
+        secondary: SHIRT_CREAM,
+        eye: HAIR_BROWN,
+        head_rows: ["aaaaaa ", "hssssh#", "#essse#", " j#ss# "],
+        body: BodyTemplate::Coat,
     },
     OfficePersonaSpec {
         skin: SKIN_C,
         hair: HAIR_BROWN,
         shirt: TURTLENECK,
+        pants: SHIRT_BROWN,
         accent: HAIR_BROWN,
-        style: GeneratedStyle::Chibi,
-        accessory: OfficeAccessory::Beard,
+        secondary: CARDIGAN,
+        eye: HAIR_BROWN,
+        head_rows: [" hhhhh ", "hsssssh", "#essse#", " j#jj# "],
+        body: BodyTemplate::Wide,
     },
     OfficePersonaSpec {
         skin: SKIN_C,
         hair: HAIR_BLACK,
         shirt: SHIRT_ORANGE,
+        pants: SHIRT_BROWN,
         accent: VISOR,
-        style: GeneratedStyle::Chibi,
-        accessory: OfficeAccessory::Visor,
+        secondary: TAPE,
+        eye: OUTLINE,
+        head_rows: ["AAAAAAA", "A#sss#A", "#essse#", " #sss# "],
+        body: BodyTemplate::Technician,
     },
     OfficePersonaSpec {
         skin: SKIN_F,
         hair: HAIR_BLACK,
         shirt: SHIRT_RED,
+        pants: SHIRT_GREY,
         accent: HAT_RED,
-        style: GeneratedStyle::Bold,
-        accessory: OfficeAccessory::BackwardsCap,
+        secondary: SHIRT_GREY,
+        eye: OUTLINE,
+        head_rows: ["aaaaah ", "hsssssa", "#essse#", " #sss#j"],
+        body: BodyTemplate::Hoodie,
     },
     OfficePersonaSpec {
         skin: SKIN_D,
         hair: HAIR_RED,
         shirt: SHIRT_CREAM,
+        pants: SHIRT_BROWN,
         accent: CARDIGAN,
-        style: GeneratedStyle::Bold,
-        accessory: OfficeAccessory::Cardigan,
+        secondary: SCARF,
+        eye: HAIR_RED,
+        head_rows: ["HhhhhH ", "hsssssh", "#essse#", "j#sss#j"],
+        body: BodyTemplate::Coat,
     },
     OfficePersonaSpec {
         skin: SKIN_D,
         hair: HAIR_GREY,
         shirt: SHIRT_DENIM,
+        pants: SHIRT_NAVY,
         accent: BIG_GLASSES,
-        style: GeneratedStyle::Bold,
-        accessory: OfficeAccessory::BigGlasses,
+        secondary: HAIR_GREY,
+        eye: BIG_GLASSES,
+        head_rows: [" hhaha ", "hsssssh", "#eaaae#", " #sss# "],
+        body: BodyTemplate::Standard,
     },
     OfficePersonaSpec {
         skin: SKIN_D,
         hair: HAIR_GREEN,
         shirt: SHIRT_GREY,
+        pants: SHIRT_NAVY,
         accent: SHIRT_GREY,
-        style: GeneratedStyle::Bold,
-        accessory: OfficeAccessory::Hoodie,
+        secondary: SHIRT_GREY,
+        eye: OUTLINE,
+        head_rows: [" bhhhbb", "bsssssb", "#essse#", " #sss# "],
+        body: BodyTemplate::Hoodie,
     },
     OfficePersonaSpec {
         skin: SKIN_E,
         hair: HAIR_BLACK,
         shirt: SHIRT_TEAL,
+        pants: SHIRT_NAVY,
         accent: HAIR_BLACK,
-        style: GeneratedStyle::Bold,
-        accessory: OfficeAccessory::Braids,
+        secondary: SHIRT_PINK,
+        eye: HAIR_BLACK,
+        head_rows: [" hhhhh ", "hsssssh", "#essse#", "j#sss#j"],
+        body: BodyTemplate::Standard,
     },
     OfficePersonaSpec {
         skin: SKIN_D,
         hair: HAIR_ORANGE,
         shirt: SHIRT_CREAM,
+        pants: SHIRT_BROWN,
         accent: GOGGLES,
-        style: GeneratedStyle::Quirky,
-        accessory: OfficeAccessory::Goggles,
+        secondary: SHIRT_ORANGE,
+        eye: GOGGLES,
+        head_rows: [" aaaaa ", "hsssssh", "#eaaae#", " #sss# "],
+        body: BodyTemplate::Technician,
     },
     OfficePersonaSpec {
         skin: SKIN_B,
         hair: HAIR_BROWN,
         shirt: SHIRT_LIME,
+        pants: SHIRT_NAVY,
         accent: SHIRT_PINK,
-        style: GeneratedStyle::Quirky,
-        accessory: OfficeAccessory::PixelTee,
+        secondary: SHIRT_CREAM,
+        eye: HAIR_BROWN,
+        head_rows: ["hHhhhHh", "#sssss#", "#essse#", " #sss# "],
+        body: BodyTemplate::Badge,
     },
     OfficePersonaSpec {
         skin: SKIN_C,
         hair: HAIR_BLACK,
         shirt: SHIRT_DENIM,
+        pants: SHIRT_NAVY,
         accent: TAPE,
-        style: GeneratedStyle::Quirky,
-        accessory: OfficeAccessory::SolderingIron,
+        secondary: SHIRT_CREAM,
+        eye: OUTLINE,
+        head_rows: [" hhHhh ", "hsssssh", "#essse#", " #sss#j"],
+        body: BodyTemplate::Satchel,
     },
     OfficePersonaSpec {
         skin: SKIN_F,
         hair: HAIR_BLACK,
         shirt: SHIRT_CREAM,
+        pants: SHIRT_GREY,
         accent: HARD_HAT,
-        style: GeneratedStyle::Quirky,
-        accessory: OfficeAccessory::HardHat,
+        secondary: SHIRT_ORANGE,
+        eye: OUTLINE,
+        head_rows: ["AAAAAAA", "A#sss#A", "#essse#", " #sss# "],
+        body: BodyTemplate::Wide,
     },
     OfficePersonaSpec {
         skin: SKIN_E,
         hair: HAIR_PURPLE,
         shirt: SHIRT_PINK,
+        pants: SHIRT_PURPLE,
         accent: TAPE,
-        style: GeneratedStyle::Quirky,
-        accessory: OfficeAccessory::MeasuringTape,
+        secondary: BADGE,
+        eye: HAIR_PURPLE,
+        head_rows: ["aHhhhHa", "hsssssh", "#essse#", " j#ss# "],
+        body: BodyTemplate::Satchel,
     },
 ];
 
@@ -5660,226 +5692,107 @@ fn set_generated_eyes(sprite: &mut Sprite, eye_symbol: &'static str, eye_fg: Col
     set_generated_cell(sprite, EYE_ROW, 6, FULL, OUTLINE, RESET);
 }
 
-fn office_eye_fg(spec: OfficePersonaSpec) -> Color {
-    if spec.accessory == OfficeAccessory::BigGlasses {
-        BIG_GLASSES
-    } else {
-        spec.hair
+fn office_body_rows(template: BodyTemplate, pose: GeneratedPoseKind) -> [&'static str; 3] {
+    match template {
+        BodyTemplate::Standard => match pose {
+            GeneratedPoseKind::Idle => [" Ccccc ", " ccccc ", " #p p# "],
+            GeneratedPoseKind::Working => ["accccca", " cbbbc ", " #ppp# "],
+            GeneratedPoseKind::Waiting => [" Ccccc ", " accca ", " #p p# "],
+            GeneratedPoseKind::Walk1 => [" Ccccca", " acccc ", " #p  # "],
+            GeneratedPoseKind::Walk2 => ["aCcccc ", " cccca ", " #  p# "],
+        },
+        BodyTemplate::Badge => match pose {
+            GeneratedPoseKind::Idle => [" Ccacc ", " ccacc ", " #p p# "],
+            GeneratedPoseKind::Working => ["accccca", " ccaccb", " #ppp# "],
+            GeneratedPoseKind::Waiting => [" Ccacc ", " accca ", " #p p# "],
+            GeneratedPoseKind::Walk1 => [" Ccacca", " accac ", " #p  # "],
+            GeneratedPoseKind::Walk2 => ["aCcacc ", " ccaca ", " #  p# "],
+        },
+        BodyTemplate::Coat => match pose {
+            GeneratedPoseKind::Idle => [" bccccb", " bcaacb", " #p p# "],
+            GeneratedPoseKind::Working => ["abcccca", " bccccb", " #ppp# "],
+            GeneratedPoseKind::Waiting => [" bccccb", " acccca", " #p p# "],
+            GeneratedPoseKind::Walk1 => [" bcccca", " bccca ", " #p  # "],
+            GeneratedPoseKind::Walk2 => ["accccb ", " accccb", " #  p# "],
+        },
+        BodyTemplate::Hoodie => match pose {
+            GeneratedPoseKind::Idle => ["bcccccb", " ccccc ", " #p p# "],
+            GeneratedPoseKind::Working => ["accccca", "bccbccb", " #ppp# "],
+            GeneratedPoseKind::Waiting => ["bcccccb", " accca ", " p# #p "],
+            GeneratedPoseKind::Walk1 => ["bccccca", " acccc ", " #p  # "],
+            GeneratedPoseKind::Walk2 => ["acccccb", " cccca ", " #  p# "],
+        },
+        BodyTemplate::Wide => match pose {
+            GeneratedPoseKind::Idle => ["ccccccc", " ccbcc ", " #p p# "],
+            GeneratedPoseKind::Working => ["accccca", "ccccccc", " #ppp# "],
+            GeneratedPoseKind::Waiting => ["ccccccc", " accca ", " p# #p "],
+            GeneratedPoseKind::Walk1 => ["cccccca", " acccc ", " #p  # "],
+            GeneratedPoseKind::Walk2 => ["acccccc", " cccca ", " #  p# "],
+        },
+        BodyTemplate::Technician => match pose {
+            GeneratedPoseKind::Idle => [" Ccccc ", " bccacb", " #p p# "],
+            GeneratedPoseKind::Working => ["abcccca", "bccaccb", " #ppp# "],
+            GeneratedPoseKind::Waiting => [" Ccccc ", " abcca ", " #p p# "],
+            GeneratedPoseKind::Walk1 => [" Ccccca", " bccca ", " #p  a"],
+            GeneratedPoseKind::Walk2 => ["aCcccc ", " acccb ", "a#  p# "],
+        },
+        BodyTemplate::Satchel => match pose {
+            GeneratedPoseKind::Idle => [" bcccc ", " bcaac ", " #p p# "],
+            GeneratedPoseKind::Working => ["abcccca", " bccca ", " #ppp# "],
+            GeneratedPoseKind::Waiting => [" bcccc ", " acccab", " #p p# "],
+            GeneratedPoseKind::Walk1 => [" bcccca", " bccca ", " #p  # "],
+            GeneratedPoseKind::Walk2 => ["accccb ", " acccab", " #  p# "],
+        },
     }
 }
 
-fn apply_office_accessory_head(sprite: &mut Sprite, accessory: OfficeAccessory) {
-    match accessory {
-        OfficeAccessory::HairClip => {
-            set_generated_cell(sprite, 0, 5, FULL, HAIRCLIP, RESET);
-        }
-        OfficeAccessory::PocketProtector => {
-            set_generated_cell(sprite, 0, 4, UPPER, POCKET_P, RESET);
-            set_generated_cell(sprite, 1, 5, UPPER, POCKET_P, RESET);
-        }
-        OfficeAccessory::Beret => {
-            fill_generated_cells(sprite, 0, &[0, 1, 2, 3, 4, 5], FULL, BERET, RESET);
-            set_generated_cell(sprite, 1, 0, FULL, BERET, RESET);
-        }
-        OfficeAccessory::Beard => {
-            fill_generated_cells(sprite, 3, &[2, 3, 4], LOWER, HAIR_BROWN, RESET);
-        }
-        OfficeAccessory::Visor => {
-            fill_generated_cells(sprite, 0, &[0, 1, 2, 3, 4, 5, 6], FULL, VISOR, RESET);
-            set_generated_cell(sprite, 1, 0, LOWER, VISOR, RESET);
-            set_generated_cell(sprite, 1, 6, LOWER, VISOR, RESET);
-        }
-        OfficeAccessory::BackwardsCap => {
-            fill_generated_cells(sprite, 0, &[0, 1, 2, 3, 4, 5], FULL, HAT_RED, RESET);
-            set_generated_cell(sprite, 1, 6, FULL, HAT_RED, RESET);
-        }
-        OfficeAccessory::Cardigan => {
-            set_generated_cell(sprite, 0, 0, FULL, CARDIGAN, RESET);
-            set_generated_cell(sprite, 0, 6, FULL, CARDIGAN, RESET);
-        }
-        OfficeAccessory::BigGlasses => {
-            set_generated_cell(sprite, EYE_ROW, 2, FULL, BIG_GLASSES, RESET);
-            set_generated_cell(sprite, EYE_ROW, 4, FULL, BIG_GLASSES, RESET);
-            set_generated_cell(sprite, 1, 2, UPPER, HAIR_GREY, RESET);
-        }
-        OfficeAccessory::Hoodie => {
-            set_generated_cell(sprite, 0, 0, FULL, SHIRT_GREY, RESET);
-            set_generated_cell(sprite, 0, 6, FULL, SHIRT_GREY, RESET);
-            set_generated_cell(sprite, 1, 0, FULL, SHIRT_GREY, RESET);
-            set_generated_cell(sprite, 1, 6, FULL, SHIRT_GREY, RESET);
-        }
-        OfficeAccessory::Braids => {
-            set_generated_cell(sprite, 3, 0, LOWER, HAIR_BLACK, RESET);
-            set_generated_cell(sprite, 3, 6, LOWER, HAIR_BLACK, RESET);
-        }
-        OfficeAccessory::Goggles => {
-            fill_generated_cells(sprite, 0, &[1, 2, 3, 4, 5], FULL, GOGGLES, RESET);
-        }
-        OfficeAccessory::PixelTee => {
-            set_generated_cell(sprite, 0, 6, UPPER, SHIRT_LIME, RESET);
-        }
-        OfficeAccessory::SolderingIron => {
-            set_generated_cell(sprite, 0, 6, UPPER, TAPE, RESET);
-        }
-        OfficeAccessory::HardHat => {
-            fill_generated_cells(
-                sprite,
-                0,
-                &[0, 1, 2, 3, 4, 5, 6],
-                FULL,
-                HARD_HAT,
-                RESET,
-            );
-            set_generated_cell(sprite, 1, 0, FULL, HARD_HAT, RESET);
-            set_generated_cell(sprite, 1, 6, FULL, HARD_HAT, RESET);
-        }
-        OfficeAccessory::MeasuringTape => {
-            set_generated_cell(sprite, 0, 0, LOWER, TAPE, RESET);
-            set_generated_cell(sprite, 0, 6, LOWER, TAPE, RESET);
-        }
+fn template_cell(
+    token: char,
+    spec: OfficePersonaSpec,
+    eye_symbol: &'static str,
+) -> SpriteCell {
+    match token {
+        '#' => (FULL, OUTLINE, RESET),
+        'h' => (FULL, spec.hair, RESET),
+        'H' => (UPPER, spec.hair, RESET),
+        'j' => (LOWER, spec.hair, RESET),
+        's' => (FULL, spec.skin, RESET),
+        'e' => (eye_symbol, spec.eye, spec.skin),
+        'c' => (FULL, spec.shirt, RESET),
+        'C' => (UPPER, spec.shirt, RESET),
+        'p' => (FULL, spec.pants, RESET),
+        'a' => (FULL, spec.accent, RESET),
+        'A' => (UPPER, spec.accent, RESET),
+        'b' => (FULL, spec.secondary, RESET),
+        'B' => (LOWER, spec.secondary, RESET),
+        _ => EMPTY,
     }
 }
 
-fn apply_office_head(sprite: &mut Sprite, spec: OfficePersonaSpec, eye_symbol: &'static str) {
-    match spec.style {
-        GeneratedStyle::Chibi => {
-            fill_generated_cells(sprite, 0, &[1, 2, 3, 4, 5], FULL, spec.hair, RESET);
-            set_generated_cell(sprite, 1, 0, FULL, OUTLINE, RESET);
-            fill_generated_cells(sprite, 1, &[1, 2, 3, 4, 5], FULL, spec.skin, RESET);
-            set_generated_cell(sprite, 1, 6, FULL, OUTLINE, RESET);
-            set_generated_cell(sprite, 3, 1, FULL, OUTLINE, RESET);
-            fill_generated_cells(sprite, 3, &[2, 3, 4], FULL, spec.skin, RESET);
-            set_generated_cell(sprite, 3, 5, FULL, OUTLINE, RESET);
+fn apply_template_row(
+    sprite: &mut Sprite,
+    row: usize,
+    pattern: &str,
+    spec: OfficePersonaSpec,
+    eye_symbol: &'static str,
+) {
+    for (col, token) in pattern.chars().take(SPRITE_DIM).enumerate() {
+        let cell = template_cell(token, spec, eye_symbol);
+        if cell != EMPTY {
+            sprite[row][col] = cell;
         }
-        GeneratedStyle::Bold => {
-            fill_generated_cells(sprite, 0, &[0, 1, 2, 3, 4, 5, 6], FULL, spec.hair, RESET);
-            set_generated_cell(sprite, 1, 0, FULL, spec.hair, RESET);
-            fill_generated_cells(sprite, 1, &[1, 2, 3, 4, 5], FULL, spec.skin, RESET);
-            set_generated_cell(sprite, 1, 6, FULL, spec.hair, RESET);
-            set_generated_cell(sprite, 3, 0, FULL, OUTLINE, RESET);
-            fill_generated_cells(sprite, 3, &[1, 2, 3, 4, 5], FULL, spec.skin, RESET);
-            set_generated_cell(sprite, 3, 6, FULL, OUTLINE, RESET);
-        }
-        GeneratedStyle::Quirky => {
-            fill_generated_cells(sprite, 0, &[0, 1, 2, 3, 4, 5], FULL, spec.hair, RESET);
-            set_generated_cell(sprite, 0, 6, UPPER, spec.hair, RESET);
-            set_generated_cell(sprite, 1, 0, FULL, OUTLINE, RESET);
-            fill_generated_cells(sprite, 1, &[1, 2, 3, 4, 5], FULL, spec.skin, RESET);
-            set_generated_cell(sprite, 1, 6, UPPER, spec.hair, RESET);
-            set_generated_cell(sprite, 3, 0, LOWER, spec.hair, RESET);
-            set_generated_cell(sprite, 3, 1, FULL, OUTLINE, RESET);
-            fill_generated_cells(sprite, 3, &[2, 3, 4], FULL, spec.skin, RESET);
-            set_generated_cell(sprite, 3, 5, FULL, OUTLINE, RESET);
-        }
-    }
-
-    set_generated_eyes(sprite, eye_symbol, office_eye_fg(spec), spec.skin);
-    apply_office_accessory_head(sprite, spec.accessory);
-}
-
-fn apply_office_body(sprite: &mut Sprite, spec: OfficePersonaSpec, pose: GeneratedPoseKind) {
-    let shoulders: &[usize] = match spec.style {
-        GeneratedStyle::Chibi => &[1, 2, 3, 4, 5],
-        GeneratedStyle::Bold => &[0, 1, 2, 3, 4, 5, 6],
-        GeneratedStyle::Quirky => &[1, 2, 3, 4, 5, 6],
-    };
-    fill_generated_cells(sprite, 4, shoulders, FULL, spec.shirt, RESET);
-
-    match pose {
-        GeneratedPoseKind::Idle => {
-            set_generated_cell(sprite, 5, 1, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 2, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 3, FULL, spec.accent, RESET);
-            set_generated_cell(sprite, 5, 4, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 5, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 6, 2, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 6, 4, FULL, spec.shirt, RESET);
-        }
-        GeneratedPoseKind::Working => {
-            set_generated_cell(sprite, 4, 0, LOWER, spec.accent, RESET);
-            set_generated_cell(sprite, 4, 6, LOWER, spec.accent, RESET);
-            set_generated_cell(sprite, 5, 1, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 2, FULL, spec.accent, RESET);
-            set_generated_cell(sprite, 5, 3, FULL, spec.accent, RESET);
-            set_generated_cell(sprite, 5, 4, FULL, spec.accent, RESET);
-            set_generated_cell(sprite, 5, 5, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 6, 2, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 6, 4, FULL, spec.shirt, RESET);
-        }
-        GeneratedPoseKind::Waiting => {
-            set_generated_cell(sprite, 5, 1, UPPER, spec.accent, RESET);
-            set_generated_cell(sprite, 5, 2, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 3, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 4, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 5, UPPER, spec.accent, RESET);
-            set_generated_cell(sprite, 6, 1, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 6, 5, FULL, spec.shirt, RESET);
-        }
-        GeneratedPoseKind::Walk1 => {
-            set_generated_cell(sprite, 5, 1, FULL, spec.accent, RESET);
-            set_generated_cell(sprite, 5, 2, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 3, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 4, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 5, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 6, 1, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 6, 4, FULL, spec.shirt, RESET);
-        }
-        GeneratedPoseKind::Walk2 => {
-            set_generated_cell(sprite, 5, 1, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 2, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 3, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 4, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 5, 5, FULL, spec.accent, RESET);
-            set_generated_cell(sprite, 6, 2, FULL, spec.shirt, RESET);
-            set_generated_cell(sprite, 6, 5, FULL, spec.shirt, RESET);
-        }
-    }
-
-    match spec.accessory {
-        OfficeAccessory::PocketProtector => {
-            set_generated_cell(sprite, 5, 5, FULL, POCKET_P, RESET);
-        }
-        OfficeAccessory::Cardigan => {
-            set_generated_cell(sprite, 4, 1, FULL, CARDIGAN, RESET);
-            set_generated_cell(sprite, 4, 5, FULL, CARDIGAN, RESET);
-            set_generated_cell(sprite, 5, 1, FULL, CARDIGAN, RESET);
-            set_generated_cell(sprite, 5, 5, FULL, CARDIGAN, RESET);
-        }
-        OfficeAccessory::BigGlasses => {
-            set_generated_cell(sprite, 5, 3, FULL, HAIR_GREY, RESET);
-        }
-        OfficeAccessory::Hoodie => {
-            set_generated_cell(sprite, 4, 0, FULL, SHIRT_GREY, RESET);
-        }
-        OfficeAccessory::Goggles => {
-            set_generated_cell(sprite, 4, 3, FULL, GOGGLES, RESET);
-        }
-        OfficeAccessory::PixelTee => {
-            set_generated_cell(sprite, 5, 3, FULL, SHIRT_PINK, RESET);
-        }
-        OfficeAccessory::SolderingIron => {
-            set_generated_cell(sprite, 5, 6, LOWER, TAPE, RESET);
-        }
-        OfficeAccessory::HardHat => {
-            set_generated_cell(sprite, 4, 3, FULL, HARD_HAT, RESET);
-        }
-        OfficeAccessory::MeasuringTape => {
-            set_generated_cell(sprite, 5, 0, LOWER, TAPE, RESET);
-            set_generated_cell(sprite, 5, 6, LOWER, TAPE, RESET);
-        }
-        OfficeAccessory::HairClip
-        | OfficeAccessory::Beret
-        | OfficeAccessory::Beard
-        | OfficeAccessory::Visor
-        | OfficeAccessory::BackwardsCap
-        | OfficeAccessory::Braids => {}
     }
 }
 
 fn build_office_pose(spec: OfficePersonaSpec, pose: GeneratedPoseKind) -> Sprite {
     let mut sprite = empty_generated_sprite();
-    apply_office_head(&mut sprite, spec, generated_eye_symbol(pose));
-    apply_office_body(&mut sprite, spec, pose);
+    let eyes = generated_eye_symbol(pose);
+    for (row, pattern) in spec.head_rows.iter().enumerate() {
+        apply_template_row(&mut sprite, row, pattern, spec, eyes);
+    }
+    for (offset, pattern) in office_body_rows(spec.body, pose).iter().enumerate() {
+        apply_template_row(&mut sprite, 4 + offset, pattern, spec, eyes);
+    }
     sprite
 }
 
@@ -6422,6 +6335,16 @@ pub fn status_style(status: &AgentStatus) -> Style {
     }
 }
 
+/// Return the subtle background glow colour used behind sprite cells.
+pub fn status_glow_color(status: &AgentStatus) -> Option<Color> {
+    match status {
+        AgentStatus::Idle => None,
+        AgentStatus::Working => Some(Color::Rgb(0x1D, 0x4A, 0x24)),
+        AgentStatus::Waiting => Some(Color::Rgb(0x5A, 0x46, 0x14)),
+        AgentStatus::Error => Some(Color::Rgb(0x5C, 0x18, 0x18)),
+    }
+}
+
 /// Apply status tint to all non-space cells in a 7×7 region.
 ///
 /// Accepts `fade_progress` (0.0=invisible, 1.0=fully visible) and `flash_ticks`
@@ -6432,6 +6355,7 @@ pub fn status_style(status: &AgentStatus) -> Style {
 /// Only cells with a non-space symbol receive the tint; empty/transparent
 /// cells are left untouched to prevent floor color corruption (Pitfall 1).
 pub fn apply_status_tint(
+    sprite: &Sprite,
     x0: u16,
     y0: u16,
     buf: &mut Buffer,
@@ -6440,7 +6364,11 @@ pub fn apply_status_tint(
     flash_ticks: u8,
 ) {
     let area = *buf.area();
-    let mut tint = status_style(status);
+    let mut tint = Style::default();
+
+    if let Some(glow) = status_glow_color(status) {
+        tint = tint.bg(glow);
+    }
 
     // Fade: agents that haven't fully faded in get DIM modifier
     if fade_progress < 1.0 {
@@ -6464,7 +6392,18 @@ pub fn apply_status_tint(
             let cell = &mut buf[(x, y)];
             if cell.symbol() != " " {
                 let existing = cell.style();
-                cell.set_style(existing.patch(tint));
+                let sprite_bg = sprite[row as usize][col as usize].2;
+                let patched = if sprite_bg == Color::Reset {
+                    existing.patch(tint)
+                } else {
+                    let modifier_only = Style {
+                        add_modifier: tint.add_modifier,
+                        sub_modifier: tint.sub_modifier,
+                        ..Style::default()
+                    };
+                    existing.patch(modifier_only)
+                };
+                cell.set_style(patched);
             }
         }
     }
@@ -6607,7 +6546,7 @@ mod tests {
         render_sprite(sprite, 2, 2, &mut buf);
 
         // Apply tint with full visibility (no fade, no flash)
-        apply_status_tint(2, 2, &mut buf, &AgentStatus::Working, 1.0, 0);
+        apply_status_tint(sprite, 2, 2, &mut buf, &AgentStatus::Working, 1.0, 0);
 
         // Verify that cells in the 7x7 region that were rendered have a style applied
         let mut tinted_count = 0;
@@ -6623,6 +6562,34 @@ mod tests {
         assert!(
             tinted_count >= 20,
             "Expected >= 20 non-space cells in 7x7 region after tint, got {tinted_count}"
+        );
+    }
+
+    #[test]
+    fn test_apply_status_tint_preserves_foreground_palette() {
+        use crate::app::AgentStatus;
+
+        let area = Rect::new(0, 0, 20, 20);
+        let mut buf = Buffer::empty(area);
+        let sprite = &POSES[0][1];
+        render_sprite(sprite, 2, 2, &mut buf);
+
+        let tracked = (2..9)
+            .flat_map(|y| (2..9).map(move |x| (x, y)))
+            .find(|&(x, y)| {
+                let cell = &buf[(x, y)];
+                cell.symbol() != " " && (cell.style().bg == Some(Color::Reset) || cell.style().bg.is_none())
+            })
+            .expect("sprite should render at least one visible cell with a reset background");
+        let before = buf[tracked].style();
+        apply_status_tint(sprite, 2, 2, &mut buf, &AgentStatus::Working, 1.0, 0);
+        let after = buf[tracked].style();
+
+        assert_eq!(after.fg, before.fg, "status tint should preserve sprite fg colours");
+        assert_eq!(
+            after.bg,
+            status_glow_color(&AgentStatus::Working),
+            "working tint should use the background glow layer"
         );
     }
 

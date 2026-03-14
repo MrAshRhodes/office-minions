@@ -480,15 +480,12 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
 
         // Render the pose-indexed sprite (selects pose based on activity and blink state)
         let pose = agent.activity.pose_index();
-        sprites::render_sprite(
-            sprites::pose_sprite(agent.persona, pose, agent.is_blinking),
-            sprite_x,
-            sprite_y,
-            buf,
-        );
+        let sprite = sprites::pose_sprite(agent.persona, pose, agent.is_blinking);
+        sprites::render_sprite(sprite, sprite_x, sprite_y, buf);
 
         // Apply status tint over the sprite, passing fade and flash state
         sprites::apply_status_tint(
+            sprite,
             sprite_x,
             sprite_y,
             buf,

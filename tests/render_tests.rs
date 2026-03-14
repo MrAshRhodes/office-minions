@@ -643,24 +643,24 @@ fn test_agent_label_rendered() {
 
 #[test]
 fn test_agent_working_tint() {
-    use office_minions::palette;
+    use office_minions::render::sprites::status_glow_color;
 
     let agent = make_agent("test-proj", AgentStatus::Working);
     let mut buf = make_buf(80, 24);
     office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
-    // Find cells with STATUS_WORKING green fg anywhere in the buffer
+    let expected_glow = status_glow_color(&AgentStatus::Working);
     let area = *buf.area();
-    let mut green_cells = 0usize;
+    let mut glowing_cells = 0usize;
     for y in area.top()..area.bottom() {
         for x in area.left()..area.right() {
-            if buf[(x, y)].style().fg == Some(palette::STATUS_WORKING) {
-                green_cells += 1;
+            if buf[(x, y)].style().bg == expected_glow {
+                glowing_cells += 1;
             }
         }
     }
     assert!(
-        green_cells >= 1,
-        "Working agent should produce at least 1 cell with STATUS_WORKING green fg, found {green_cells}"
+        glowing_cells >= 1,
+        "Working agent should produce at least 1 cell with the working glow background, found {glowing_cells}"
     );
 }
 
