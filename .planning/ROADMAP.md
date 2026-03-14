@@ -27,7 +27,7 @@ Full details: `.planning/milestones/v1.0-ROADMAP.md`
 ## Phase Summary
 
 - [x] **Phase 6: Project Directory Filter** - Scope the office display to the current working directory by default (completed 2026-03-14)
-- [ ] **Phase 7: Sprite Redesign** - Replace all 6 persona sprites with detailed 7x7 32-bit game-console style art
+- [ ] **Phase 7: Sprite Redesign** - Replace the old persona set with a full 30-worker + Easter egg 7x7 sprite roster
 - [ ] **Phase 8: Walking Animations** - Agents walk between desk and activity zones via A* pathfinding on state change
 
 ## Phase Details
@@ -48,22 +48,22 @@ Plans:
 - [x] 06-02-PLAN.md — Empty state overlay, filter-aware status bar (render layer)
 
 ### Phase 7: Sprite Redesign
-**Goal**: All 6 persona sprites are replaced with detailed, colourful 7x7 character art that remains visually distinct without relying on colour alone
+**Goal**: The old persona set is replaced with a detailed 30-worker + Easter egg 7x7 roster that remains visually distinct without relying on colour alone
 **Depends on**: Phase 6 (stable codebase; filter settled before adding visual complexity)
 **Requirements**: SPRITE-01, SPRITE-02, SPRITE-03, SPRITE-04, SPRITE-05, SPRITE-06, SPRITE-07
 **Success Criteria** (what must be TRUE):
-  1. All 6 personas render as 7x7 sprites with visually distinct silhouettes (different accessories — hat, glasses, headphones, crown, etc.) recognizable even without colour
+  1. All regular personas render as 7x7 sprites with visually distinct silhouettes (different accessories — hat, glasses, headphones, crown, etc.) recognizable even without colour
   2. Each persona displays 3 activity poses (idle, working, waiting) and blink variants for all 3 poses
   3. Each persona has 2 walk-cycle pose frames available for use by Phase 8
   4. Desk slot layout, speech bubble offsets, and status tint loops all function correctly at 7x7 dimensions (no clipping, misalignment, or blank-cell detection failures)
   5. Existing fade-in, fade-out, and status flash animations continue to work correctly with the redesigned sprites
   6. Rare Easter egg sprites (inspired by Sonic, Mario, etc.) are randomly assigned with low probability — a hidden delight for users
-**Plans:** 2/4 plans executed
+**Plans:** 3/4 plans executed
 Plans:
-- [ ] 07-01-PLAN.md — 7x7 type infrastructure, layout constants, blink macro, tests, persona pool shuffle
-- [ ] 07-02-PLAN.md — Sprite art for personas 0-14 (15 office workers, all poses + walk frames)
-- [ ] 07-03-PLAN.md — Sprite art for personas 15-29 + Easter eggs, final POSES/BLINK_POSES/WALK_POSES arrays
-- [ ] 07-04-PLAN.md — Integration test fixes and visual verification checkpoint
+- [x] 07-01-PLAN.md — 7x7 type infrastructure, layout constants, blink macro, tests, persona pool shuffle
+- [x] 07-02-PLAN.md — Sprite art for personas 0-14 (15 office workers, all poses + walk frames)
+- [x] 07-03-PLAN.md — Sprite art for personas 15-29 + Easter eggs, final POSES/BLINK_POSES/WALK_POSES arrays
+- [ ] 07-04-PLAN.md — Integration test fixes and visual verification checkpoint (automated checks complete; visual approval pending)
 
 ### Phase 8: Walking Animations
 **Goal**: Agents visually walk between their desk and activity zones when their state changes, with A* pathfinding that routes around furniture
@@ -89,5 +89,5 @@ Plans:
 | 4. Live JSONL Integration | v1.0 | 3/3 | Complete | 2026-03-13 |
 | 5. Polish and Distribution | v1.0 | 3/3 | Complete | 2026-03-13 |
 | 6. Project Directory Filter | v1.1 | 2/2 | Complete | 2026-03-14 |
-| 7. Sprite Redesign | 2/4 | In Progress|  | - |
+| 7. Sprite Redesign | 3/4 | In Progress |  | - |
 | 8. Walking Animations | v1.1 | 0/? | Not started | - |

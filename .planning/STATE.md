@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Sprite Improvements
-status: planning
-stopped_at: Completed 07-sprite-redesign-02-PLAN.md
-last_updated: "2026-03-14T12:50:15.230Z"
-last_activity: "2026-03-14 — v1.1 roadmap created; 3 phases defined (6: Filter, 7: Sprites, 8: Walking)"
+status: awaiting_input
+stopped_at: Awaiting visual approval for 07-sprite-redesign-04-PLAN.md
+last_updated: "2026-03-14T13:52:41Z"
+last_activity: "2026-03-14 — 07-03 complete; full test suite and clippy green; Phase 7 waiting on visual verification checkpoint"
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 6
-  completed_plans: 4
-  percent: 0
+  completed_plans: 5
+  percent: 83
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-14)
 
 **Core value:** Users can see at a glance what every running Claude Code agent is doing, represented as animated characters in a charming ASCII office
-**Current focus:** v1.1 Sprite Improvements — Phase 6 ready to plan
+**Current focus:** v1.1 Sprite Improvements — Phase 7 visual verification checkpoint
 
 ## Current Position
 
-Phase: 6 of 8 (Project Directory Filter) — ready to plan
-Plan: —
-Status: Ready to plan
-Last activity: 2026-03-14 — v1.1 roadmap created; 3 phases defined (6: Filter, 7: Sprites, 8: Walking)
+Phase: 7 of 8 (Sprite Redesign) — visual verification checkpoint
+Plan: 07-04-PLAN.md
+Status: Awaiting human verification
+Last activity: 2026-03-14 — 07-03 complete; automated validation for 07-04 passed; waiting on visual approval
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [████████░░] 83%
 
 ## Performance Metrics
 
@@ -50,6 +50,8 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06-project-directory-filter P02 | 8 | 1 tasks | 3 files |
 | Phase 07-sprite-redesign P01 | 24 | 2 tasks | 4 files |
 | Phase 07-sprite-redesign P02 | 17 | 1 tasks | 1 files |
+| Phase 07-sprite-redesign P03 | 60 | 2 tasks | 2 files |
+| Phase 07-sprite-redesign P04 | 36 | 1 task complete + visual checkpoint | 4 files |
 
 ## Accumulated Context
 
@@ -68,6 +70,9 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 07-sprite-redesign]: EYE_ROW=2, EYE_COL_L=1, EYE_COL_R=5 codified as public constants so blink macro and tests share single source of truth
 - [Phase 07-sprite-redesign]: Persona pool uses Fisher-Yates with seeded LCG (no new crate); debug mode uses fixed seed 42; rng_state private field prevents external LCG mutation
 - [Phase 07-sprite-redesign]: Personas 0-5 redesigned per plan 02 character concepts; WALK_POSES wired to real walk frames; POSES/BLINK_POSES unchanged until plan 03
+- [Phase 07-sprite-redesign]: Remaining personas and Easter eggs are generated into `POSES`/`BLINK_POSES`/`WALK_POSES` via metadata-driven `LazyLock` tables instead of hand-writing 125 extra const sprites
+- [Phase 07-sprite-redesign]: Regular persona pool and Easter egg pool are shuffled separately; regular assignments never consume Easter egg indices and Easter eggs stay unique until their pool is exhausted
+- [Phase 07-sprite-redesign]: Automated validation now covers the 40-persona roster end-to-end, including a multi-agent 7x7 office render test and a clippy-clean codebase
 
 ### Pending Todos
 
@@ -75,10 +80,11 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Blockers/Concerns
 
+- [Phase 07 checkpoint]: Human visual verification of `cargo run -- --debug --no-splash` is still pending before Phase 7 can be marked complete
 - [Phase 8 pre-condition]: OfficeMap walkable cell bounds must be verified against actual `render/office.rs` constants before building collision grid — a debug render mode (draw walkable cells) is the recommended validation approach
 
 ## Session Continuity
 
-Last session: 2026-03-14T12:50:15.228Z
-Stopped at: Completed 07-sprite-redesign-02-PLAN.md
+Last session: 2026-03-14T13:52:41Z
+Stopped at: Awaiting visual approval for 07-sprite-redesign-04-PLAN.md
 Resume file: None
