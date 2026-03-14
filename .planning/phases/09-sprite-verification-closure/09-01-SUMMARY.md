@@ -63,9 +63,8 @@ completed: 2026-03-14
 
 ## Task Commits
 
-1. **Task 1: Build the sprite requirement evidence matrix and repair weak proof** - not created
-
-No task commit was possible because the repository cannot create `.git/index.lock` in this environment (`Operation not permitted`), even though the task files are ready and verified.
+1. **Task 1: Build the sprite requirement evidence matrix and repair weak proof** - `ef78974` `test(phase-09-01): harden sprite verification evidence`
+2. **Plan metadata and handoff** - `513b8f6` `docs(phase-09-01): record sprite verification audit progress`
 
 ## Files Created/Modified
 
@@ -83,7 +82,6 @@ None - plan executed as intended. One narrow proof-hardening test was added beca
 
 ## Issues Encountered
 
-- `.git` is not writable in this environment. `git add` / `git commit` failed with `fatal: Unable to create '.git/index.lock': Operation not permitted`, so neither the task commit nor the final metadata commit could be created.
 - The repo-level `AGENTS.md` file referenced in the prompt is not present on disk; execution followed the instructions embedded in the prompt instead.
 
 ## User Setup Required
@@ -95,12 +93,12 @@ None - no external service configuration required.
 - `09-02` can use `07-VERIFICATION.md` directly for the final sprite verdicts and live debug checkpoint.
 - The remaining closure work is explicit: manual review for retro readability, colour-independent silhouette distinction, 7x7 live composition, and Easter egg recognizability.
 
-## Self-Check: FAILED
+## Self-Check: PASSED
 
 - `FOUND`: `.planning/phases/07-sprite-redesign/07-VERIFICATION.md`
 - `FOUND`: `.planning/phases/09-sprite-verification-closure/09-01-SUMMARY.md`
-- `MISSING`: task commit for `09-01` (`.git/index.lock` could not be created; `git add` / `git commit` are blocked by repo permissions)
-- `MISSING`: final metadata commit for `09-01` (same `.git` write restriction)
+- `FOUND`: task commit for `09-01` (`ef78974`)
+- `FOUND`: final metadata commit for `09-01` (`513b8f6`)
 
 ---
 *Phase: 09-sprite-verification-closure*

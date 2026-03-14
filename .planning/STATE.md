@@ -92,7 +92,6 @@ Progress: [█████████░] 91%
 
 ### Blockers/Concerns
 
-- [Sandbox]: `.git` is not writable in this environment, so Phase 08-03 and Phase 09-01 task commits, plus the final metadata commits, could not be created
 - [Deferred]: `cargo test` still has timeout failures in `tests/watcher_tests.rs` (`test_watcher_detects_new_jsonl`, `test_watcher_detects_append`); these are unrelated to Phase 08-03 render work
 
 ## Session Continuity
