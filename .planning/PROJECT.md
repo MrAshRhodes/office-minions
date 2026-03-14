@@ -1,68 +1,79 @@
-# Vibe Agent Office
+# Office Minions
 
 ## What This Is
 
-A terminal-based (TUI) application that visualizes Claude Code agents as animated ASCII characters working in a pixel-art style virtual office. It monitors real Claude Code JSONL transcript files to display live agent activity — walking between desks, typing, reading, thinking — all rendered with Unicode block characters in a fixed office layout. Built in Rust with ratatui for a fast, polished, installable binary.
+A terminal-based (TUI) application that visualizes Claude Code agents as animated ASCII characters working in a pixel-art style virtual office. It monitors real Claude Code JSONL transcript files to display live agent activity — typing, reading, thinking, idle — all rendered with Unicode block characters in a fixed office layout. Built in Rust with ratatui for a fast, polished, installable binary.
 
 ## Core Value
 
 Users can see at a glance what every running Claude Code agent is doing, represented as animated characters in a charming ASCII office — turning invisible background processes into an observable, delightful experience.
 
+## Current State
+
+**Version:** v1.0 (shipped 2026-03-14)
+**Rust LOC:** 5,713 across 81 files
+**Tech stack:** Rust 1.86, ratatui 0.30, crossterm 0.28, notify 8.2, clap 4.6
+**Tests:** 117 passing
+
+Fully functional TUI binary with live JSONL integration, 6 persona sprites with activity-mapped poses, speech bubbles, fade animations, and a clap CLI. Ready for `cargo publish`.
+
 ## Requirements
 
 ### Validated
 
-(None yet — ship to validate)
+- ASCII pixel-art office rendered in terminal with Unicode block characters — v1.0
+- Fixed office layout with desks, walls, floors, and furniture — v1.0
+- 5x5 medium sprite characters representing each agent — v1.0
+- Real-time discovery and monitoring of Claude Code agents via JSONL transcript files — v1.0
+- Activity-based animations (typing, reading, thinking, idle) — v1.0
+- Speech bubbles showing current agent activity — v1.0
+- Status indicators via color/icon changes (idle, working, waiting for input) — v1.0
+- View-only monitoring panel (no interaction needed) — v1.0
+- Polished, installable via `cargo install` — v1.0
+- Performant native binary built with Rust + ratatui — v1.0
 
 ### Active
 
-- [ ] ASCII pixel-art office rendered in terminal with Unicode block characters
-- [ ] Fixed office layout with desks, walls, floors, and furniture
-- [ ] 5x5 medium sprite characters representing each agent
-- [ ] Real-time discovery and monitoring of Claude Code agents via JSONL transcript files
-- [ ] Agent walking animations with pathfinding between locations
-- [ ] Activity-based animations (typing, reading, thinking, idle)
-- [ ] Speech bubbles showing current agent activity (e.g., "writing code", "searching files")
-- [ ] Status indicators via color/icon changes (idle, working, waiting for input)
-- [ ] View-only monitoring panel (no interaction needed)
-- [ ] Polished, installable via `cargo install`
-- [ ] Performant native binary built with Rust + ratatui
+- [ ] Agent walking animations with A* pathfinding between locations
+- [ ] Redesigned sprites with detailed colourful characters
+- [ ] Filter agents to current project directory only
 
 ### Out of Scope
 
-- Interactive controls (clicking agents, sending commands) — view-only for v1
-- Configurable office layouts — fixed layout for v1
-- Simulated/demo agents — real transcript monitoring only
-- VS Code integration — terminal-only
+- Interactive controls (clicking agents, sending commands) — view-only tool
+- Configurable office layouts — fixed layout sufficient for monitoring
+- VS Code integration — terminal-only is the core differentiator
 - Sound/audio notifications — visual only
-- Multi-monitor/multi-window support
-- Agent-to-agent communication visualization
+- Multi-monitor/multi-window support — tmux panes work naturally
+- Agent-to-agent communication visualization — JSONL doesn't expose cross-session messaging
 
 ## Context
 
 - Inspired by [pixel-agents](https://github.com/pablodelucca/pixel-agents), a VS Code extension that renders pixel-art characters mapped to Claude Code instances
-- pixel-agents monitors Claude Code's JSONL transcript files (no modifications to Claude needed) to track agent activity
-- Claude Code writes transcript files that contain tool calls, outputs, and state changes — these are the data source
-- The office should feel alive — agents moving, working, and showing what they're up to
+- Claude Code writes JSONL transcript files containing tool calls, outputs, and state changes — these are the data source (read-only, no modification to Claude Code)
 - Target audience: developers running multiple Claude Code agents who want to monitor them at a glance
+- Requires a true-color terminal (iTerm2, Warp, kitty, VS Code terminal, Alacritty). macOS Terminal.app may display color artifacts.
 
 ## Constraints
 
 - **Platform**: macOS (Darwin) primary target, Linux secondary
 - **Tech stack**: Rust + ratatui — non-negotiable, chosen for performance and single-binary distribution
-- **Rendering**: Terminal Unicode — must work in standard terminal emulators (iTerm2, Terminal.app, Alacritty, kitty)
+- **Rendering**: Terminal Unicode — must work in true-color terminal emulators
 - **Data source**: Claude Code JSONL transcript files — read-only, no modification to Claude Code
-- **Terminal size**: Must handle reasonable terminal sizes (minimum ~80x24, scales up gracefully)
+- **Terminal size**: Minimum 60x20, scales up gracefully
 
 ## Key Decisions
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Rust + ratatui over Python/Node/Go | Performance, single binary, strong TUI ecosystem | — Pending |
-| Fixed layout over configurable | Simpler v1, consistent experience, can add config later | — Pending |
-| View-only over interactive | Focused scope, monitoring is the core value | — Pending |
-| 5x5 sprites over 3x3 | Enough room for recognizable poses and activity states | — Pending |
-| Real transcripts over simulated | Core value is observing real agents, not demos | — Pending |
+| Rust + ratatui over Python/Node/Go | Performance, single binary, strong TUI ecosystem | Good — 5.7k LOC, 117 tests, zero dependencies surprises |
+| Fixed layout over configurable | Simpler v1, consistent experience | Good — 8 desk slots with furniture, scales with terminal |
+| View-only over interactive | Focused scope, monitoring is the core value | Good — keeps scope tight |
+| 5x5 sprites over 3x3 | Enough room for recognizable poses and activity states | Good — 6 personas x 3 poses + blink variants |
+| Real transcripts over simulated | Core value is observing real agents | Revisited — added --debug flag for demo mode in v1.0 |
+| Runtime --debug over #[cfg(debug_assertions)] | Allows demo mode in release builds for screenshots | Good — cleaner than compile-time gates |
+| clap derive for CLI | Validated arg parsing, auto --help/--version | Good — 6 flags with range validation |
+| f32 fade_progress over tick counter | Enables future sub-tick interpolation | Good — smooth fade-in/fade-out |
 
 ---
-*Last updated: 2026-03-12 after initialization*
+*Last updated: 2026-03-14 after v1.0 milestone*

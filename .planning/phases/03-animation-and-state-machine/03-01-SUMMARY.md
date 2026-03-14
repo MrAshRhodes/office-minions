@@ -133,3 +133,15 @@ None — compilation succeeded on first attempt after implementing all changes t
 ---
 *Phase: 03-animation-and-state-machine*
 *Completed: 2026-03-13*
+
+## Self-Check: PASSED
+
+- FOUND: src/app.rs
+- FOUND: src/render/sprites.rs
+- FOUND: src/render/office.rs
+- FOUND: tests/app_tests.rs
+- FOUND: tests/render_tests.rs
+- FOUND: .planning/phases/03-animation-and-state-machine/03-01-SUMMARY.md
+- FOUND commit: 97359f1 (Task 1)
+- FOUND commit: f032327 (Task 2)
+- FOUND commit: fe25e9f (plan metadata)
