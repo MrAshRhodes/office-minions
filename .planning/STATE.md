@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Sprite Improvements
-status: completed
-stopped_at: Phase 10 complete; milestone audit gap closed and v1.1 is ready for milestone wrap-up
-last_updated: "2026-03-14T19:46:33.358Z"
-last_activity: "2026-03-14 — Phase 10 completed after approved non-debug filtered live proof and refreshed milestone audit"
+status: ready_for_new_milestone
+stopped_at: v1.1 archived; next action is defining the next milestone
+last_updated: "2026-03-14T20:47:44Z"
+last_activity: "2026-03-14 — v1.1 archived, roadmap collapsed, requirements archived, and release tag prepared"
 progress:
   total_phases: 5
   completed_phases: 5
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-14)
 
 **Core value:** Users can see at a glance what every running Claude Code agent is doing, represented as animated characters in a charming ASCII office
-**Current focus:** v1.1 Sprite Improvements gap closure is complete; the milestone is ready for wrap-up/archive decisions
+**Current focus:** No active milestone is open; define the next milestone before changing roadmap or requirements again
 
 ## Current Position
 
-Phase: 10 of 10 (Walking Verification and Live Proof) — complete
-Plan: 02 complete
-Status: Phase 10 complete; walking verification chain and archived live proof are now closed
-Last activity: 2026-03-14 — Approved non-debug filtered live proof archived; Phase 8 verification and v1.1 milestone audit refreshed to passing
+Phase: None active
+Plan: None active
+Status: v1.1 milestone archived and tagged locally; project is ready for the next milestone definition
+Last activity: 2026-03-14 — Archived v1.1 roadmap/requirements, updated PROJECT.md, and prepared the release tag
 
 Progress: [██████████] 100%
 
@@ -101,6 +101,10 @@ Progress: [██████████] 100%
 
 ## Session Continuity
 
-Last session: 2026-03-14T19:46:33Z
-Stopped at: Phase 10 complete; milestone ready for wrap-up
+Last session: 2026-03-14T20:47:44Z
+Stopped at: v1.1 archived; next action is defining the next milestone
 Resume file: None
+
+## Next Recommended Command
+
+`$gsd-new-milestone`
