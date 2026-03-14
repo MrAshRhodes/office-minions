@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Sprite Improvements
 status: planning
-stopped_at: Phase 6 context gathered
-last_updated: "2026-03-14T09:36:47.723Z"
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-03-14T09:58:48.632Z"
 last_activity: "2026-03-14 — v1.1 roadmap created; 3 phases defined (6: Filter, 7: Sprites, 8: Walking)"
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 2
+  completed_plans: 1
   percent: 0
 ---
 
@@ -46,6 +46,7 @@ Progress: [░░░░░░░░░░] 0%
 | 1-5 (v1.0) | 12/12 | All complete |
 
 *v1.1 metrics will accumulate as plans complete*
+| Phase 06-project-directory-filter P01 | 7 | 1 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -55,6 +56,9 @@ Progress: [░░░░░░░░░░] 0%
 - [v1.1 Research]: Keep sprites at 7x7 (upgrade from 5x5); blast radius includes desk slots, tint loops, speech bubble offsets — all must update in Phase 7
 - [v1.1 Research]: `pathfinding = "4"` is the only new dependency; everything else is stdlib or existing stack
 - [v1.1 Research]: Walking requires `walk_pos` field on `AgentState` added before any pathfinding code — prevents implicit desk-slot render coupling pitfall
+- [Phase 06]: FilterMode::Cwd is the default (not All) — default invocation uses current_dir per FILTER-01
+- [Phase 06]: Filtering in scan_claude_projects happens BEFORE truncate(8) — filtered sessions never steal desk slots
+- [Phase 06]: extract_cwd_from_file scans ALL lines backwards — defends against progress-trailing JSONL files (Pitfall 4)
 
 ### Pending Todos
 
@@ -66,6 +70,6 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-Last session: 2026-03-14T09:36:47.720Z
-Stopped at: Phase 6 context gathered
-Resume file: .planning/phases/06-project-directory-filter/06-CONTEXT.md
+Last session: 2026-03-14T09:58:48.630Z
+Stopped at: Completed 06-01-PLAN.md
+Resume file: None

@@ -27,11 +27,11 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 
 ### Project Filter
 
-- [ ] **FILTER-01**: By default, agents are filtered to match the current working directory ($PWD)
-- [ ] **FILTER-02**: `--all` flag shows agents from all projects (v1.0 behavior)
-- [ ] **FILTER-03**: `--project-dir` flag allows explicit project directory override
+- [x] **FILTER-01**: By default, agents are filtered to match the current working directory ($PWD)
+- [x] **FILTER-02**: `--all` flag shows agents from all projects (v1.0 behavior)
+- [x] **FILTER-03**: `--project-dir` flag allows explicit project directory override
 - [ ] **FILTER-04**: Clear "no agents found" message when filter matches zero sessions (not just empty office)
-- [ ] **FILTER-05**: Filter uses full cwd path from JSONL, not display name, with correct path encoding
+- [x] **FILTER-05**: Filter uses full cwd path from JSONL, not display name, with correct path encoding
 
 ## v2 Requirements
 
@@ -76,11 +76,11 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 | WALK-03 | Phase 8 | Pending |
 | WALK-04 | Phase 8 | Pending |
 | WALK-05 | Phase 8 | Pending |
-| FILTER-01 | Phase 6 | Pending |
-| FILTER-02 | Phase 6 | Pending |
-| FILTER-03 | Phase 6 | Pending |
+| FILTER-01 | Phase 6 | Complete |
+| FILTER-02 | Phase 6 | Complete |
+| FILTER-03 | Phase 6 | Complete |
 | FILTER-04 | Phase 6 | Pending |
-| FILTER-05 | Phase 6 | Pending |
+| FILTER-05 | Phase 6 | Complete |
 
 **Coverage:**
 - v1.1 requirements: 17 total

@@ -42,7 +42,7 @@ Full details: `.planning/milestones/v1.0-ROADMAP.md`
   3. Running `office-minions --project-dir /some/path` shows only agents from the specified path
   4. When the filter matches zero sessions, a clear "Filtering to: [path] — no agents found" message appears instead of a silent empty office
   5. Filter correctly matches paths using full JSONL cwd encoding, not just the folder basename (no false positives from projects sharing the same directory name)
-**Plans:** 2 plans
+**Plans:** 1/2 plans executed
 Plans:
 - [ ] 06-01-PLAN.md — CLI flags, FilterMode enum, SessionInfo.cwd, scan/event filtering (data layer)
 - [ ] 06-02-PLAN.md — Empty state overlay, filter-aware status bar (render layer)
@@ -83,6 +83,6 @@ Plans:
 | 3. Animation and State Machine | v1.0 | 2/2 | Complete | 2026-03-13 |
 | 4. Live JSONL Integration | v1.0 | 3/3 | Complete | 2026-03-13 |
 | 5. Polish and Distribution | v1.0 | 3/3 | Complete | 2026-03-13 |
-| 6. Project Directory Filter | v1.1 | 0/2 | Not started | - |
+| 6. Project Directory Filter | 1/2 | In Progress|  | - |
 | 7. Sprite Redesign | v1.1 | 0/? | Not started | - |
 | 8. Walking Animations | v1.1 | 0/? | Not started | - |
