@@ -4,7 +4,7 @@ milestone: v1.1
 milestone_name: Sprite Improvements
 status: planning
 stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-03-14T10:05:32.084Z"
+last_updated: "2026-03-14T10:09:36.780Z"
 last_activity: "2026-03-14 — v1.1 roadmap created; 3 phases defined (6: Filter, 7: Sprites, 8: Walking)"
 progress:
   total_phases: 3
