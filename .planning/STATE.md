@@ -77,6 +77,7 @@ Progress: [████████░░] 83%
 ### Pending Todos
 
 1. Create crates.io account and publish office-minions (area: distribution) — deferred to v2
+2. Improve terminal sprite fidelity with kitty/sixel image rendering (area: ui) — investigate a higher-fidelity renderer path with text fallback
 
 ### Blockers/Concerns
 
