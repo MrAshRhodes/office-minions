@@ -69,7 +69,7 @@ completed: 2026-03-14
 ## Task Commits
 
 1. **Task 1: Build the Phase 8 walking evidence matrix and repair only weak proof** - `e91c2a2` `test(phase-10-01): harden walking verification evidence`
-2. **Plan metadata and handoff** - `PENDING` `docs(phase-10-01): record walking verification audit progress`
+2. **Plan metadata and handoff** - `5b4623a` `docs(phase-10-01): record walking verification audit progress`
 
 ## Files Created/Modified
 
