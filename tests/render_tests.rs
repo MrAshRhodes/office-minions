@@ -277,17 +277,8 @@ fn test_widget_small_area_shows_too_small() {
 fn test_widget_large_area_office_state_shows_office() {
     // 80x24 is above the 60x20 size guard — should show office content, not too_small
     let mut buf = make_buf(80, 24);
-    let app = App {
-        state: AppState::Office,
-        should_quit: false,
-        agents: vec![],
-        tick_counter: 0,
-        _watcher: None,
-        fs_rx: None,
-        file_offsets: std::collections::HashMap::new(),
-        name_counts: std::collections::HashMap::new(),
-        config: office_minions::app::AppConfig::default(),
-    };
+    let mut app = App::default();
+    app.state = AppState::Office;
     let widget: &App = &app;
     widget.render(*buf.area(), &mut buf);
     let text = buf_text(&buf);
@@ -405,14 +396,14 @@ fn test_status_tint_error() {
 
 #[test]
 fn test_poses_distinct() {
-    use office_minions::render::sprites::POSES;
+    use office_minions::render::sprites::{POSES, SPRITE_DIM};
     // For each persona, each pose pair must differ in at least 2 cells
     for persona in 0..6 {
         for pose_a in 0..3 {
             for pose_b in (pose_a + 1)..3 {
                 let mut diff_count = 0usize;
-                for row in 0..5 {
-                    for col in 0..5 {
+                for row in 0..SPRITE_DIM {
+                    for col in 0..SPRITE_DIM {
                         let (sym_a, fg_a, _) = POSES[persona][pose_a][row][col];
                         let (sym_b, fg_b, _) = POSES[persona][pose_b][row][col];
                         if sym_a != sym_b || fg_a != fg_b {
@@ -431,19 +422,19 @@ fn test_poses_distinct() {
 
 #[test]
 fn test_blink_pose_differs() {
-    use office_minions::render::sprites::{BLINK_POSES, POSES};
-    // Blink poses should differ from base poses in eye cells (row 1, col 1 and/or col 3)
+    use office_minions::render::sprites::{BLINK_POSES, EYE_COL_L, EYE_COL_R, EYE_ROW, POSES};
+    // Blink poses should differ from base poses in eye cells at EYE_ROW, EYE_COL_L and EYE_COL_R (7x7 layout)
     for persona in 0..6 {
         for pose in 0..3 {
-            let base_eye_l = POSES[persona][pose][1][1];
-            let blink_eye_l = BLINK_POSES[persona][pose][1][1];
-            let base_eye_r = POSES[persona][pose][1][3];
-            let blink_eye_r = BLINK_POSES[persona][pose][1][3];
+            let base_eye_l = POSES[persona][pose][EYE_ROW][EYE_COL_L];
+            let blink_eye_l = BLINK_POSES[persona][pose][EYE_ROW][EYE_COL_L];
+            let base_eye_r = POSES[persona][pose][EYE_ROW][EYE_COL_R];
+            let blink_eye_r = BLINK_POSES[persona][pose][EYE_ROW][EYE_COL_R];
             let left_differs = base_eye_l.0 != blink_eye_l.0;
             let right_differs = base_eye_r.0 != blink_eye_r.0;
             assert!(
                 left_differs || right_differs,
-                "Persona {persona} pose {pose}: blink pose must differ from base in eye cells (row 1, col 1 or col 3)"
+                "Persona {persona} pose {pose}: blink pose must differ from base in eye cells (row {EYE_ROW}, col {EYE_COL_L} or col {EYE_COL_R})"
             );
         }
     }
@@ -465,14 +456,14 @@ fn test_pose_sprite_helper() {
 
 #[test]
 fn test_personas_visually_distinct() {
-    use office_minions::render::sprites::POSES;
+    use office_minions::render::sprites::{POSES, SPRITE_DIM};
 
     // For each pair of personas (using idle pose 0), count cells that differ
     for i in 0..6 {
         for j in (i + 1)..6 {
             let mut diff_count = 0usize;
-            for row in 0..5 {
-                for col in 0..5 {
+            for row in 0..SPRITE_DIM {
+                for col in 0..SPRITE_DIM {
                     let (sym_i, fg_i, _bg_i) = POSES[i][0][row][col];
                     let (sym_j, fg_j, _bg_j) = POSES[j][0][row][col];
                     if sym_i != sym_j || fg_i != fg_j {

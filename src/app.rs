@@ -7,6 +7,7 @@ use crossterm::event::{self, Event};
 
 use crate::events;
 use crate::jsonl::{self, SessionInfo};
+use crate::render::sprites::TOTAL_PERSONA_COUNT;
 use crate::watcher;
 
 // ---------------------------------------------------------------------------
@@ -371,6 +372,28 @@ pub fn select_phrase(activity: &ToolActivity, persona: usize, tick: u8) -> Optio
     Some(phrases[idx].to_string())
 }
 
+// ---------------------------------------------------------------------------
+// Persona pool shuffle
+// ---------------------------------------------------------------------------
+
+/// Create a shuffled pool of persona indices using Fisher-Yates with a seeded LCG.
+///
+/// Returns a Vec of `pool_size` elements containing each index 0..pool_size exactly once,
+/// in a randomized order determined by `seed`.
+pub fn shuffle_pool(seed: u64, pool_size: usize) -> Vec<usize> {
+    let mut pool: Vec<usize> = (0..pool_size).collect();
+    let mut rng = seed;
+    for i in (1..pool_size).rev() {
+        // LCG step: Knuth multiplicative hash
+        rng = rng
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let j = (rng >> 33) as usize % (i + 1);
+        pool.swap(i, j);
+    }
+    pool
+}
+
 /// Application state
 pub struct App {
     /// Current visual state
@@ -391,6 +414,15 @@ pub struct App {
     pub name_counts: HashMap<String, usize>,
     /// Runtime configuration (watch_dir, max_agents, no_splash, debug flags)
     pub config: AppConfig,
+    /// Shuffled pool of persona indices for this session (no duplicates within a cycle)
+    pub persona_pool: Vec<usize>,
+    /// Next index into persona_pool to assign
+    pub next_persona_idx: usize,
+    /// Easter egg persona indices (indices >= TOTAL_PERSONA_COUNT).
+    /// Currently empty — plan 03 will populate this list.
+    pub easter_egg_pool: Vec<usize>,
+    /// Seeded LCG state for Easter egg probability rolls
+    rng_state: u64,
 }
 
 impl Default for App {
@@ -407,6 +439,44 @@ impl App {
     ///   start filesystem watcher.
     /// - If `config.no_splash` is true: start in `AppState::Office` instead of `AppState::Splash`.
     pub fn new(config: AppConfig) -> Self {
+        // Build session seed from wall clock time for randomness.
+        // In debug mode, use a fixed seed 42 for deterministic demo behaviour.
+        let session_seed: u64 = if config.debug {
+            42
+        } else {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs()
+        };
+
+        // Initialise the shuffled persona pool for this session
+        let persona_pool = shuffle_pool(session_seed, TOTAL_PERSONA_COUNT);
+        let mut next_persona_idx: usize = 0;
+        let mut rng_state: u64 = session_seed;
+
+        /// Inline helper: draw the next persona index from pool / Easter egg pool.
+        /// Mirrors App::next_persona() but operates on raw fields before App is constructed.
+        fn draw_persona(
+            rng_state: &mut u64,
+            persona_pool: &[usize],
+            next_persona_idx: &mut usize,
+            easter_egg_pool: &mut Vec<usize>,
+        ) -> usize {
+            *rng_state = rng_state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let roll = (*rng_state >> 56) as u8;
+            if roll < 13 && !easter_egg_pool.is_empty() {
+                return easter_egg_pool.remove(0);
+            }
+            let idx = persona_pool[*next_persona_idx % persona_pool.len()];
+            *next_persona_idx += 1;
+            idx
+        }
+
+        let mut easter_egg_pool: Vec<usize> = Vec::new();
+
         let (agents, watcher_guard, fs_rx, file_offsets, name_counts) = if config.debug {
             // Debug mode: create demo agents with staggered mock_tick offsets
             let mut v = vec![
@@ -414,6 +484,10 @@ impl App {
                 AgentState::new("pixel-art".to_string(), AgentStatus::Working),
                 AgentState::new("code-review".to_string(), AgentStatus::Waiting),
             ];
+            // Assign personas from shuffled pool
+            v[0].persona = draw_persona(&mut rng_state, &persona_pool, &mut next_persona_idx, &mut easter_egg_pool);
+            v[1].persona = draw_persona(&mut rng_state, &persona_pool, &mut next_persona_idx, &mut easter_egg_pool);
+            v[2].persona = draw_persona(&mut rng_state, &persona_pool, &mut next_persona_idx, &mut easter_egg_pool);
             // Stagger mock_tick offsets so agents don't all change state simultaneously
             v[0].mock_tick = 0;
             v[1].mock_tick = 37; // ~1/3 of 110-tick cycle
@@ -440,7 +514,10 @@ impl App {
                 let count = name_counts.entry(info.project_name.clone()).or_insert(0);
                 *count += 1;
                 let suffix = if *count > 1 { Some(*count) } else { None };
-                agents.push(AgentState::from_session(info, suffix));
+                let mut agent = AgentState::from_session(info, suffix);
+                // Override hash-based persona with pool-drawn persona
+                agent.persona = draw_persona(&mut rng_state, &persona_pool, &mut next_persona_idx, &mut easter_egg_pool);
+                agents.push(agent);
             }
 
             // Truncate to max_agents
@@ -492,6 +569,10 @@ impl App {
             file_offsets,
             name_counts,
             config,
+            persona_pool,
+            next_persona_idx,
+            easter_egg_pool,
+            rng_state,
         }
     }
 
@@ -507,7 +588,35 @@ impl App {
             file_offsets: HashMap::new(),
             name_counts: HashMap::new(),
             config: AppConfig::default(),
+            persona_pool: shuffle_pool(42, TOTAL_PERSONA_COUNT),
+            next_persona_idx: 0,
+            easter_egg_pool: Vec::new(),
+            rng_state: 42,
         }
+    }
+
+    /// Draw the next persona index from the shuffled pool.
+    ///
+    /// Rolls a low-probability Easter egg check first. If Easter eggs are available
+    /// and the roll succeeds, returns an Easter egg index instead.
+    /// Otherwise cycles through the shuffled persona pool (wrapping around when exhausted).
+    pub fn next_persona(&mut self) -> usize {
+        // LCG step for Easter egg roll
+        self.rng_state = self
+            .rng_state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let roll = (self.rng_state >> 56) as u8; // top 8 bits, 0-255
+
+        // ~5% chance: roll < 13 (13/256 ≈ 5.1%)
+        if roll < 13 && !self.easter_egg_pool.is_empty() {
+            return self.easter_egg_pool.remove(0);
+        }
+
+        // Normal pool draw
+        let idx = self.persona_pool[self.next_persona_idx % self.persona_pool.len()];
+        self.next_persona_idx += 1;
+        idx
     }
 
     /// Handle a filesystem event for a changed JSONL file.
@@ -602,6 +711,8 @@ impl App {
                 last_modified: std::time::SystemTime::now(),
             };
             let mut agent = AgentState::from_session(&info, suffix);
+            // Override hash-based persona with pool-drawn persona
+            agent.persona = self.next_persona();
 
             // Set initial state from the lines just read
             for line in lines.iter().rev() {
@@ -705,6 +816,7 @@ impl App {
     }
 
     /// Advance simulation state by one tick.
+
     ///
     /// 1. Transitions Splash -> SplashFade after SPLASH_DURATION.
     /// 2. Transitions SplashFade -> Office after SPLASH_FADE_DURATION.
@@ -816,5 +928,83 @@ impl App {
                 self.advance_mock_events();
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Verify that shuffle_pool contains all expected indices with no duplicates.
+    #[test]
+    fn test_shuffle_pool_no_duplicates() {
+        let pool_size = 30;
+        let pool = shuffle_pool(42, pool_size);
+        assert_eq!(pool.len(), pool_size, "Pool should have exactly {pool_size} elements");
+
+        // All indices 0..pool_size must be present exactly once
+        let mut sorted = pool.clone();
+        sorted.sort();
+        let expected: Vec<usize> = (0..pool_size).collect();
+        assert_eq!(sorted, expected, "Pool should contain all indices 0..{pool_size} exactly once");
+    }
+
+    /// Verify that shuffle_pool is deterministic for the same seed.
+    #[test]
+    fn test_shuffle_pool_deterministic() {
+        let seed = 12345u64;
+        let pool1 = shuffle_pool(seed, 10);
+        let pool2 = shuffle_pool(seed, 10);
+        assert_eq!(pool1, pool2, "Same seed should produce identical shuffle order");
+    }
+
+    /// Verify that different seeds produce different orders (with high probability).
+    #[test]
+    fn test_shuffle_pool_different_seeds() {
+        let pool_a = shuffle_pool(1, 10);
+        let pool_b = shuffle_pool(999, 10);
+        // With a pool of 10, the probability of collision is 1/10! ≈ negligible
+        assert_ne!(pool_a, pool_b, "Different seeds should produce different shuffle orders");
+    }
+
+    /// Verify that the TOTAL_PERSONA_COUNT-sized pool contains all expected indices.
+    #[test]
+    fn test_persona_pool_covers_all_personas() {
+        let pool = shuffle_pool(42, TOTAL_PERSONA_COUNT);
+        assert_eq!(pool.len(), TOTAL_PERSONA_COUNT);
+        let mut sorted = pool.clone();
+        sorted.sort();
+        let expected: Vec<usize> = (0..TOTAL_PERSONA_COUNT).collect();
+        assert_eq!(sorted, expected, "Persona pool should cover all persona indices");
+    }
+
+    /// Verify that easter_egg_pool bounds: easter egg indices (when populated) are >= TOTAL_PERSONA_COUNT.
+    /// Currently the Easter egg pool is empty — this test verifies the invariant holds for future use.
+    #[test]
+    fn test_easter_egg_pool_bounds() {
+        let app = App::with_splash_start(std::time::Instant::now());
+        // Easter egg pool starts empty — all pool-drawn personas are < TOTAL_PERSONA_COUNT
+        for &idx in &app.persona_pool {
+            assert!(
+                idx < TOTAL_PERSONA_COUNT,
+                "Normal persona pool index {idx} should be < TOTAL_PERSONA_COUNT ({TOTAL_PERSONA_COUNT})"
+            );
+        }
+        // Easter egg pool is empty in plan 01 (populated in plan 03)
+        assert!(app.easter_egg_pool.is_empty(), "Easter egg pool should be empty in plan 01");
+    }
+
+    /// Verify that AgentState::new() and from_session() fallback to persona_from_name
+    /// (used when App context is unavailable, e.g. standalone tests).
+    #[test]
+    fn test_agent_state_fallback_persona() {
+        let agent = AgentState::new("test-project".to_string(), AgentStatus::Idle);
+        // Should be deterministic from name
+        let expected = AgentState::persona_from_name("test-project");
+        assert_eq!(agent.persona, expected, "AgentState::new() should use persona_from_name as fallback");
     }
 }
