@@ -1,17 +1,17 @@
 # Project Research Summary
 
-**Project:** vibe-agent-office
-**Domain:** Rust TUI — ASCII pixel-art agent office visualization with real-time JSONL monitoring
-**Researched:** 2026-03-12
+**Project:** Office Minions v1.1 — Sprite Improvements
+**Domain:** Rust TUI — pixel-art agent visualizer with real-time Claude Code JSONL monitoring
+**Researched:** 2026-03-14
 **Confidence:** HIGH
 
 ## Executive Summary
 
-This project is a terminal UI application that renders a charming ASCII pixel-art office where animated characters represent live Claude Code agents. Experts building this type of application use ratatui as the canonical Rust TUI framework, pair it with a tokio async runtime for a decoupled tick/render game loop, and drive agent state from Claude Code's JSONL transcript files using notify-rs file watching. The pixel-agents VS Code extension is a proven reference implementation for this exact domain: it validates that BFS pathfinding, JSONL-to-activity-state mapping, and 5x5 sprite animation are the right primitives, and the architecture maps directly to Rust idioms.
+Office Minions v1.1 adds three self-contained features to a validated v1.0 Rust TUI: redesigned pixel-art sprites, A* walking animations between office locations, and a project directory filter to scope the display to the current working directory. The codebase is the primary source of truth — all integration points are exact, not estimated — and the v1.0 architecture (10Hz sim tick, 30fps ratatui render, crossterm event loop, notify-rs file watcher) can absorb all three features without structural rewrites. The single new dependency is `pathfinding = "4"` for A* pathfinding; everything else uses the existing stack.
 
-The recommended approach is to build in strict dependency order: office tile map and sprite store first (no dependencies), then the event loop skeleton and renderer, then the agent state machine with pathfinding, and finally the file watcher and JSONL parser wired to the live state. This order allows visual verification at every phase before adding data complexity. The core value proposition — animated characters that make abstract agent activity emotionally legible — requires walking animation and activity-mapped sprites to be in v1; without them, the tool is just a colored list, indistinguishable from agent-deck or btop.
+The recommended build order is: project filtering first (zero render risk, immediately useful), sprite redesign second (isolated to `sprites.rs`, no logic changes), A* walking third (most moving parts, benefits from sprites and filter being settled). This sequencing lets each feature ship and be validated independently. The most important architectural decision is keeping sprite dimensions at 5x5 for v1.1 — upgrading to 7x7 has a wide blast radius (desk slot geometry, speech bubble positioning, status tint loops) and should only happen after user demand is confirmed.
 
-The highest risks are all in the file monitoring and rendering infrastructure. Terminal cleanup on panic, render loop CPU pegging, JSONL partial-line race conditions, and Unicode sprite width misalignment are all well-documented gotchas with known fixes, but each one must be addressed in its corresponding phase — they are expensive to retrofit. The architecture research is unambiguous: a single tokio::select! event broker, decoupled 10 Hz tick / 30 Hz render intervals, offset-based JSONL tailing, and a single terminal.draw() closure per frame are non-negotiable foundations.
+The highest-risk pitfall is the render coupling between agent position and desk-slot index: v1.0 implicitly assumes `agents[i]` renders at `slots[i]` with no explicit position field on `AgentState`. Walking breaks this assumption and must be resolved by adding an explicit `walk_pos` field before any pathfinding work begins. A secondary risk is Claude Code's project directory path encoding scheme: session directories under `~/.claude/projects/` use slash-to-dash encoding with an optional 4-char hex suffix, and a naive `current_dir()` suffix match will silently produce false-positive agent matches across unrelated projects sharing the same folder basename.
 
 ---
 
@@ -19,153 +19,128 @@ The highest risks are all in the file monitoring and rendering infrastructure. T
 
 ### Recommended Stack
 
-The core stack is tightly defined and well-validated. Ratatui 0.30 is the unambiguous choice for Rust TUI work — it is the maintained successor to archived tui-rs, its Canvas widget supports the HalfBlock marker type needed for 2x-density sprite rendering, and the 0.30 release introduced modular crates that stabilize the crossterm dependency. Tokio 1.50 (LTS) drives the async event loop. Serde + serde_json handle JSONL deserialization with a StreamDeserializer that avoids loading entire files. notify 8.2 + notify-debouncer-full 0.7 provide FSEvents-backed file watching with 200ms debounce. The pathfinding crate 4.15 supplies A* with a closure-based API that fits grid traversal cleanly.
-
-Supporting libraries are optional additions post-Phase 1: tachyonfx 0.25 for cell-level animation effects, clap 4 for CLI flags, tracing for file-appended debug logging (never stdout in a TUI), and color-eyre for ergonomic terminal cleanup on panic.
+The v1.0 stack (Rust 1.86, ratatui 0.30, crossterm 0.28, notify 8.2, clap 4.6, serde_json) is fully intact and requires no changes. The only addition is `pathfinding = "4"` (v4.15.0, MSRV 1.77.2 — well within the project's 1.86 baseline). Sprite redesign and project filtering require zero new dependencies: sprite work extends existing `const Sprite` arrays using `Color::Rgb` already in use, and filtering uses `std::path::Path::starts_with()` from stable stdlib since Rust 1.0. Explicitly ruled out as unnecessary: `rayon`, `tokio`, `tachyonfx`, `globset`, and `ratatui-image` — all add complexity without benefit at this scale.
 
 **Core technologies:**
-- ratatui 0.30: TUI rendering — Canvas + HalfBlock markers for sprite density, immediate-mode diffed rendering
-- tokio 1.50: Async runtime — multiplexes tick timer, render timer, keyboard input, and file events via tokio::select!
-- serde + serde_json 1.0.149: JSONL deserialization — StreamDeserializer reads transcript files without full-file loads
-- notify 8.2 + notify-debouncer-full 0.7: File watching — FSEvents on macOS, inotify on Linux, 200ms debounce prevents parse-on-every-keystroke
-- pathfinding 4.15: A*/BFS grid pathfinding — clean closure API; no graph construction required for office grid
+- `ratatui 0.30` + `crossterm 0.28`: existing TUI framework — 30fps render, 10Hz sim tick; no change needed
+- `pathfinding = "4"` (`astar` function): canonical Rust A* — closure-based API, returns `Option<(Vec<N>, C)>`, zero pre-allocation at definition time; MSRV 1.77.2 compatible with project's 1.86
+- `std::path::Path::starts_with()`: project path prefix matching — exact, zero-overhead, no glob crate needed; stable since Rust 1.0
+- `notify 8.2` + `clap 4.6` + `serde_json`: existing deps — all unchanged
 
 ### Expected Features
 
-The feature research draws on analysis of pixel-agents (direct inspiration), agent-deck (terminal competitor), htop/btop (TUI benchmark), and lazygit (multi-panel TUI benchmark). Table stakes are the survival floor; the differentiators are the product's entire reason for existing.
+**Must have for v1.1 (table stakes for new features):**
+- Redesigned sprites — all 6 personas with clearer silhouettes (accessory variety: hat, glasses, headphones, etc.) and brighter RGB color palettes; must remain recognizable at 5x5
+- Walk animation on Idle/Working transitions only — 4-frame cycle, A* on `OfficeGrid`, agents return to desk slot on Idle
+- Project directory filter via `--project <PATH>` flag — `--all-projects` to restore v1.0 show-all behavior; empty-office state must show a distinguishable filter-active message
 
-**Must have (table stakes):**
-- `q` / Ctrl+C quit with clean terminal restoration — trust-destroying omission if missing
-- Contextual keyboard shortcut hints in status bar — TUI users do not read manuals
-- Color-coded agent status (idle=dim, working=green, waiting=yellow, error=red) — primary signal in all monitoring tools
-- Terminal resize handling without crash or corruption — users resize constantly
-- Auto-discovery of JSONL files in `~/.claude/projects/` with no required configuration — zero-tolerance for setup friction
-- Visible office tile map at startup, even with no agents — empty desks are a meaningful state
-- Agent identification labels (session ID or project directory) — without this, multi-agent offices are unreadable
-- Status bar footer with agent list and activity legend — fallback when sprites are too small
-- Graceful "terminal too small" message at minimum size (~60x20) — no crash, no corruption
+**Must keep working from v1.0 (regression risk):**
+- Fade-in / fade-out on agent entry and exit
+- Speech bubbles triggered by activity changes
+- Blink animation (staggered per agent) — walk frames must compose with blink, not override it
+- Status bar agent count and activity labels
 
-**Should have (competitive differentiators):**
-- Activity-mapped sprite animations (typing, reading, thinking, waiting poses) — the core delight; static dots are not enough
-- Walking animation with A* pathfinding between desk and activity zone — makes the office feel inhabited
-- Speech bubbles showing current tool activity in human-readable text (not raw tool names) — context without leaving TUI
-- Charming pixel-art office tile map with desks, walls, plants, furniture — transforms process monitoring into something you want open
-- Smooth 30fps render — feels like a game, not a system tool
-- Persona variety: 3-6 sprite variants assigned by session ID hash — team feeling, not fleet feeling
+**Should have — add when P1 is solid (P2):**
+- Per-persona preferred working destinations (whiteboard, meeting table, aisle zone) — low complexity, makes office feel inhabited
+- Runtime filter toggle (`p` key) — UX convenience for context switching without restart
+- Walk animation for Waiting state (agent walks to a waiting spot near the whiteboard)
 
-**Defer (v2+):**
-- Configurable office layout editor — a second product inside the first; only justified after v1 validates the concept
-- Sub-agent spawning visualization (parentUuid-based child characters) — additive complexity; defer until multi-agent Claude Code usage is common
-- Mouse click interaction — view-only is a feature; Tab+Enter keyboard focus is sufficient substitute
-- Keyboard focus cycling with expandable agent inspector — only justified if speech bubbles don't provide enough detail
-- Audio notifications — cross-platform audio adds 5-10 crates and complicates binary distribution
+**Defer to v1.2+:**
+- Sub-pixel vertical walk interpolation via half-block trick — marginal visual gain, high implementation complexity
+- 7x7 or 9x9 sprite variants — requires full desk geometry refactor; defer until user demand is confirmed
+
+**Defer to v2+:**
+- Cooperative multi-agent pathfinding (agents avoid each other) — research-grade problem at scale; not worth it for ≤8 agents
+- Configurable sprite sizes as user-adjustable runtime flag — tightly coupled to entire render pipeline
 
 ### Architecture Approach
 
-The architecture is a layered game-loop design with three distinct tiers: an input/event layer that fans multiple async sources into a single AppEvent enum via tokio::select!, a state/logic layer containing AgentRegistry (FSM per agent), OfficeWorld (tile map + collision grid), and CharacterSimulator (pathfinding + animation tick), and a render layer that makes one terminal.draw() call per Render event reading state immutably. This is the same architecture as ratatui's official async-template, validated by the pixel-agents reference implementation.
+The integration strategy is additive and minimally invasive: one new file (`src/walk.rs`), three fields added to `AgentState` (`walk_pos`, `walk_path`, `walk_step`), one field added to `AppConfig` (`project_filter`), and a render change in `render_agents()` to use `agent.walk_pos` instead of fixed desk-slot coordinates. Sprite work touches only the data arrays inside `render/sprites.rs` — no interface changes. Five files remain completely untouched: `watcher.rs`, `render/mod.rs`, `render/splash.rs`, `render/too_small.rs`, `events.rs`.
 
 **Major components:**
-1. EventBroker — tokio::select! fan-in of crossterm input, 10 Hz tick interval, 30 Hz render interval, notify file events
-2. AgentRegistry — HashMap<SessionId, Agent> with enum-based FSM; owns speech bubble queue; applies AgentEvents from TranscriptParser
-3. OfficeWorld — static tile map, desk seat assignments, collision grid for pathfinding; everything else reads from it
-4. CharacterSimulator — per-tick advancement of walking paths, animation frame counters; calls pathfinder for new destinations
-5. TranscriptParser — offset-based JSONL tail reads; emits typed AgentEvents; never re-reads from byte 0
-6. Renderer — single terminal.draw() closure decomposed into OfficeRenderer, CharacterRenderer, BubbleRenderer, StatusBarRenderer
+1. `src/walk.rs` (NEW) — `OfficeMap` walkable-cell grid derived from existing layout constants; `plan_path()` A* wrapper; `tick_walking()` called once per sim tick; isolated for testability; no render or JSONL concerns
+2. `AgentState` in `app.rs` (MODIFIED) — adds `walk_pos: (u16, u16)`, `walk_path: Vec<(u16, u16)>`, `walk_step: usize`; `walk_pos` initialized to desk slot coordinates at agent spawn
+3. `render/office.rs` `render_agents()` (MODIFIED) — reads `agent.walk_pos` as the single source of position truth for sprite placement; adds walk-pose branch in pose dispatch; desk slot is now the "home position" written to `walk_pos`, not a fixed render coordinate
+4. `render/sprites.rs` (MODIFIED — data only) — replaces POSES and BLINK_POSES const arrays with redesigned sprites; adds walk-frame pose variants; type aliases (`SpriteCell`, `Sprite`) and all function signatures remain identical
+5. `jsonl.rs` (MODIFIED — additive) — new `matches_project_filter()` pure function; `SessionInfo` gains `cwd_path: PathBuf`; filter applied in startup scan and `handle_fs_event()`
 
 ### Critical Pitfalls
 
-1. **Terminal left in raw mode after panic** — Install panic hook via `ratatui::init()` or explicit `set_hook` before writing any other code; use color-eyre for additional cleanup. Must be Phase 1 day-one.
-2. **Spin-loop rendering pegs CPU at 100%** — Decouple render tick (30 Hz) from simulation tick (10 Hz) via separate tokio::time::interval timers; never call terminal.draw() inside an event handler. Must be Phase 1.
-3. **JSONL partial-line race condition causes parse panics** — Maintain byte offset per watched file; read only complete newline-terminated lines; buffer partial lines for the next cycle; use notify-debouncer-full with 200ms debounce. Phase 3.
-4. **Agent discovery misses new sessions / accumulates zombie agents** — Use RecursiveMode::Recursive on ~/.claude/projects/; initial scan at startup; stale-agent timeout (30s no activity → offline, further timeout → remove). Phase 3.
-5. **Activity state machine incompleteness from JSONL signal gaps** — Implement two-signal idle detection: turn_duration system record (reliable ~98%) AND a 5-second text-idle timer for text-only turns. Phase 3 + Phase 4.
-6. **Unicode block character width misalignment across terminals** — Restrict sprite palette to unambiguous-width characters: full-block U+2588, half-blocks U+2580/U+2584; avoid Braille and emoji; validate against iTerm2, Terminal.app, and Alacritty. Phase 2.
-7. **Multiple terminal.draw() calls per frame silently discards layers** — All rendering (background, sprites, bubbles, status bar) must be inside one terminal.draw() closure. Phase 2.
+1. **Walking position breaks the implicit desk-slot render coupling** — Add `walk_pos: (u16, u16)` to `AgentState` and update `render_agents` to use it as the single source of position truth before writing any pathfinding logic. Never have two code paths writing the same agent's sprite in a single frame. Warning sign: `AgentState` has `walk_path` but no `current_position` field.
+
+2. **Claude Code path encoding causes false-positive project filter matches** — Implement `cwd_to_encoded_dir(cwd: &str) -> String` that replicates the `/` → `-` encoding (e.g. `/Users/x/proj` → `-Users-x-proj`); handle the optional 4-char hex suffix present on git worktree paths. Test against live `~/.claude/projects/` output, not synthetic paths. A filter on last path segment alone will silently match unrelated projects sharing the same folder basename.
+
+3. **Sprite `apply_status_tint` EMPTY cell detection will break with redesigned sprites** — Redesigned sprites may use `(" ", bg_color, fg_color)` SpriteCell values for clothing details. The current skip condition only checks `symbol != " "`; update it to `symbol != " " || bg != Color::Reset` as part of the sprite redesign work, not after.
+
+4. **Walk destination coordinates become stale after terminal resize** — Store walk destinations as desk slot indices (0–7), not absolute `(u16, u16)` coordinates. Resolve absolute position from the slot index at render time using the current `Rect`. Storing a pre-computed `(u16, u16)` path terminus will place the agent one cell off after any resize.
+
+5. **Walk frame selection conflicts with the existing blink cycle** — Walking frames must integrate into the single `pose_sprite()` selection call, not be added as a second `render_sprite()` call. An agent mid-walk must continue to blink correctly. One render call per agent per frame — no exceptions.
 
 ---
 
 ## Implications for Roadmap
 
-Based on combined research, the build order is determined by hard data dependencies: OfficeWorld is the foundation everything reads from; the event loop skeleton must be proven before any real data is wired; the FSM and pathfinding must be validated with mock events before JSONL is connected; and JSONL parsing is the final integration layer. This order follows both the ARCHITECTURE.md suggested build order and the FEATURES.md dependency graph.
+The three v1.1 features have a clear dependency graph. Project filtering has no dependencies on the other two. Sprite redesign has no dependencies on filtering or walking. A* walking depends on walk-pose sprite variants existing (Phase 2) but not on filtering (Phase 1). The recommended phases follow this dependency order exactly, with each phase independently shippable.
 
-### Phase 1: Scaffold, Event Loop, and Rendering Foundation
+### Phase 1: Project Directory Filter
 
-**Rationale:** The event loop architecture (decoupled tick/render, panic hook, terminal cleanup) is the hardest thing to retrofit. It must be correct from day one. OfficeWorld and SpriteStore have no dependencies and must exist before anything can render. This phase proves the visual target — a static office with furniture renders correctly — before any live data.
+**Rationale:** Lowest risk of all three features — zero render changes, zero animation changes, immediately useful for focused work. Resolves user-facing noise (seeing all agents globally) before adding visual polish. Can ship as a standalone point release.
 
-**Delivers:** Binary that launches, renders a static office tile map with empty desks, runs at 30fps without pegging CPU, and exits cleanly with `q` or Ctrl+C. Verifiable against the rendering pitfalls.
+**Delivers:** `--project <PATH>` CLI flag, `--all-projects` override to preserve v1.0 behavior, CWD-based path matching via `Path::starts_with()`, empty-office UX with "Filtering to: [path] — no agents found" status message (not the generic "No active agents").
 
-**Addresses features:** Visible office at startup, `q` quit with clean teardown, graceful "too small" handling, terminal resize handling, status bar skeleton with keyboard hints.
+**Addresses:** Project filtering table-stakes feature; backward compatibility for existing `--all` users.
 
-**Avoids pitfalls:** Terminal left in raw mode (panic hook Phase 1), spin-loop CPU pegging (decoupled intervals Phase 1), multiple draw() calls (single closure established Phase 1).
+**Avoids:** Path encoding false-positive pitfall (implement `cwd_to_encoded_dir` with unit tests against live `~/.claude/projects/` before wiring into scan); zero-match silent empty office pitfall (explicit status bar message when filter is active and matched zero sessions).
 
-**Research flag:** Standard patterns — ratatui async-template is the exact reference; no additional research needed.
+**Research flag:** Standard pattern — path prefix matching and clap flag extension are well-documented. No additional research phase needed.
 
-### Phase 2: Sprite System, Office Rendering, and Static Agent Display
+---
 
-**Rationale:** Sprites and the office tile map are pure static data — no async plumbing, no file I/O. This phase validates the visual design and Unicode character choices before any complexity is added. Misaligned sprites are expensive to fix after the sprite system is fully integrated.
+### Phase 2: Sprite Redesign
 
-**Delivers:** Agents rendered as 5x5 sprites at assigned desks with color-coded states, agent identification labels, persona variety via session ID hash, office tile map with walls/desks/furniture, status bar with agent list.
+**Rationale:** Isolated to `render/sprites.rs` data arrays — no logic coupling, no architecture changes. Walking depends on walk-pose variants existing, so sprite work must precede walking. Settling sprite dimensions (keep 5x5) in this phase eliminates the highest-blast-radius risk from the most complex downstream phase.
 
-**Addresses features:** 5x5 sprite rendering, color-coded agent status, agent identification labels, persona variety (3-6 skins), charming pixel-art office environment.
+**Delivers:** All 6 personas redesigned with brighter RGB palettes, silhouette-differentiating accessories (hat, glasses, headphones, crown, tie), and walk-frame pose variants (stride-left, stride-right) per persona; `apply_status_tint` updated to correctly detect EMPTY cells with non-Reset backgrounds; `SPRITE_W`/`SPRITE_H` constants locked to 5 to prevent dimension drift.
 
-**Avoids pitfalls:** Unicode block character width misalignment (validate character set here), multiple terminal.draw() calls per frame (established in Phase 1, enforced here).
+**Uses:** Existing `SpriteCell`, `Sprite` type aliases unchanged; `Color::Rgb` already in active use; `POSES`, `BLINK_POSES`, `pose_sprite()`, `render_sprite()`, `apply_status_tint()` interfaces unchanged.
 
-**Research flag:** May benefit from a short cross-terminal character-width validation test. Standard sprite rendering patterns are well-documented in ratatui.
+**Avoids:** `apply_status_tint` EMPTY detection regression (fix detection logic in this phase as part of the redesign, not after); sprite dimension creep (lock dimensions before writing any walking code).
 
-### Phase 3: Agent State Machine, Pathfinding, and Walking Animation
+**Research flag:** Standard pattern — const array replacement within existing type system. No research needed. Visual design iteration is the primary work.
 
-**Rationale:** Walking animation is the core differentiator that separates this from a colored list. It requires both the FSM (states: Idle, Walking, Working, Waiting) and pathfinding (A* on OfficeWorld's collision grid) and CharacterSimulator. This phase uses mock AgentEvents — no real JSONL yet — to validate the animation system independently before introducing file I/O complexity.
+---
 
-**Delivers:** Agents that walk between desk and activity zones on state transitions, with 4-frame walk cycle animation at 10 Hz tick rate, speech bubbles triggered by state changes.
+### Phase 3: A* Walking Animations
 
-**Addresses features:** Activity-mapped animations (typing/reading/thinking/waiting poses), walking animation with pathfinding, speech bubbles with human-readable activity text, smooth 30fps render.
+**Rationale:** Most complex feature. Depends on walk-pose sprite variants (Phase 2) and a stable codebase (Phase 1). Building `OfficeMap`, wiring pathfinding, and modifying `render_agents` all touch the same files — doing this last minimizes merge surface with earlier phases.
 
-**Avoids pitfalls:** Arc<Mutex> contention (message-passing channels already established), pathfinding CPU spike (cache path on arrival, recompute only on block).
+**Delivers:** `src/walk.rs` with `OfficeMap` (derived from existing layout constants) and `plan_path()`; `AgentState` walk fields (`walk_pos`, `walk_path`, `walk_step`); `tick_walking()` called in `App::tick()`; `render_agents()` updated to read `agent.walk_pos` for sprite placement; walk triggered on Idle/Working activity transitions only (not on every tool sub-call); walk routes avoid furniture (desks, meeting table, wall cells).
 
-**Research flag:** Standard patterns — pathfinding crate docs and ratatui async-template cover this well. No additional research needed.
+**Uses:** `pathfinding = "4"` (`astar` with `(u16, u16)` nodes, Manhattan heuristic, cardinal-only movement at cost 1 per step).
 
-### Phase 4: JSONL File Monitoring and Live Agent Integration
+**Implements:** `walk.rs` module (new), `AgentState` modifications, `AppConfig` `office_map` field, `render/office.rs` position-override render pattern.
 
-**Rationale:** File monitoring is the highest-risk phase due to the JSONL race conditions, agent discovery lifecycle, and activity state machine completeness issues. All the animation infrastructure from Phase 3 must be working first so that JSONL events connect to a stable FSM rather than an evolving one. This is the phase where the product becomes genuinely useful.
+**Avoids:** Desk-slot coupling pitfall (add `walk_pos` field first, before any pathfinding code); terminal aspect-ratio distortion (cardinal-only movement, no diagonals, vertical step cost optionally 2 to account for 2:1 cell aspect ratio); stale coordinate pitfall (destinations stored as slot indices, resolved at render time); blink-cycle conflict (walk frame integrated into single `pose_sprite()` call); fade-in composition regression (gate walk trigger on `fade_progress >= 1.0`); speech bubble detachment (bubble position sourced from `agent.walk_pos`, not the home desk slot).
 
-**Delivers:** Real-time discovery and monitoring of Claude Code agents from ~/.claude/projects/. New agents appear as new characters spawn. Activity states reflect live JSONL tool_use events. Agents go offline when sessions end. Binary works end-to-end with a real Claude Code session.
+**Research flag:** A design spike is recommended before full implementation to validate `OfficeMap::from_layout(area: Rect)` construction from the existing constants in `render/office.rs`. The furniture footprints (desk 5×2 cells, meeting table, wall column/row widths) should be verified against actual render output before the collision grid is committed to. A `--debug` mode that draws walkable cells on the floor would confirm correctness cheaply.
 
-**Addresses features:** JSONL agent discovery (auto, no config), agent entry/exit observability, activity-to-animation mapping from real tool_use events.
-
-**Avoids pitfalls:** JSONL partial-line race (byte-offset + debounce from day one of this phase), agent discovery misses new sessions (RecursiveMode::Recursive + initial scan + Create event handling), activity state machine incompleteness (two-signal idle detection: turn_duration + 5s text-idle timer), full JSONL re-scan (offset-based tail reads only).
-
-**Research flag:** Needs deeper research — JSONL schema details (tool_use field names, turn_duration subtype, parentUuid format) should be validated against real Claude Code session files before implementation. The pixel-agents reference implementation is a useful but potentially outdated guide.
-
-### Phase 5: Polish, CLI, and Distribution
-
-**Rationale:** Once the core is validated end-to-end, polish features (tachyonfx transition effects, agent entry/exit animations, `--watch-dir` and `--fps` CLI flags, `cargo install` packaging) complete the product for public distribution.
-
-**Delivers:** Installable binary (`cargo install vibe-agent-office`), polished state transition effects via tachyonfx, agent spawn/despawn animations, `--watch-dir` override flag, `--fps` flag for low-power machines. "Looks done but isn't" checklist from PITFALLS.md fully cleared.
-
-**Addresses features:** tachyonfx state transitions, agent entry/exit animations, `--fps` CLI flag, `--watch-dir` CLI override, distribution quality.
-
-**Avoids pitfalls:** Full "looks done but isn't" checklist (all 9 items verified before release).
-
-**Research flag:** Standard patterns — clap derive macro and cargo publish docs are well-documented. tachyonfx integration needs a brief review of its 0.25 API against ratatui 0.30 for compatibility.
+---
 
 ### Phase Ordering Rationale
 
-- **OfficeWorld before everything:** The tile map and collision grid are the foundation. AgentRegistry reads desk positions from it. Pathfinder queries its collision grid. Renderer draws it. Building it first eliminates circular dependencies.
-- **Renderer before live data:** Building the render layer against static/mock data catches visual bugs (Unicode width, layer ordering, sprite positioning) cheaply. These are expensive to debug when JSONL parsing is also in flight.
-- **FSM + pathfinding before JSONL:** The state machine must be stable before real events are wired to it. JSONL events are hard to control in tests; mock AgentEvents are not.
-- **JSONL last:** File monitoring is the most complex integration point (race conditions, discovery lifecycle, schema gaps). Deferring it until all consumers are stable reduces debugging surface.
-- **Polish after validation:** tachyonfx and distribution only add value once the core monitoring concept is confirmed working.
+- Filtering first: it has zero dependencies on the other two features, carries no render risk, and can ship and provide user value before any animation work starts.
+- Sprites before walking: walk-frame pose data must exist before the walk animator can reference it; locking sprite dimensions in Phase 2 eliminates the highest-blast-radius change from Phase 3.
+- Walking last: it is the only feature that requires a new module, new fields on a hot-path struct (`AgentState`), and modifications to the render loop; doing this last gives the most stable base and reduces debugging surface.
+- Each phase is independently shippable, which reduces the risk of a long-lived integration branch and allows user feedback between milestones.
 
 ### Research Flags
 
-Phases likely needing `/gsd:research-phase` during planning:
-- **Phase 4:** JSONL schema validation — the `tool_use` field names, `turn_duration` subtype format, `parentUuid` structure, and `progress` record handling need validation against real Claude Code session files. The pixel-agents reference may not reflect the current Claude Code format.
+Phases likely needing deeper research during planning:
+- **Phase 3 (Walking):** `OfficeMap` derivation from existing layout constants in `render/office.rs` warrants a design spike to validate walkable cell bounds match the actual rendered layout. Verify furniture footprints (desk pixel extents, meeting table, wall columns/rows) against real render output before building the collision grid.
 
 Phases with standard patterns (skip research-phase):
-- **Phase 1:** ratatui async-template is the exact reference implementation; patterns are fully documented.
-- **Phase 2:** Ratatui Canvas rendering and sprite const arrays are well-documented; only cross-terminal character testing needed (can be done in-phase).
-- **Phase 3:** pathfinding crate docs and FSM patterns are unambiguous; no unknowns.
-- **Phase 5:** clap, cargo publish, and tachyonfx are well-documented; minor API verification only.
+- **Phase 1 (Filtering):** Pure stdlib path operations and clap flag extension — well-documented, no research needed.
+- **Phase 2 (Sprites):** Const array replacement within the existing type system — no new patterns, no research needed. Visual design iteration only.
 
 ---
 
@@ -173,56 +148,44 @@ Phases with standard patterns (skip research-phase):
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | All core crates verified via docs.rs with exact versions. ratatui 0.30, tokio 1.50, notify 8.2, pathfinding 4.15, serde_json 1.0.149 all confirmed. clap version from search snippet only (MEDIUM). |
-| Features | HIGH | pixel-agents feature set from official marketplace + GitHub (HIGH). TUI table stakes from htop/btop/lazygit analysis (HIGH). Differentiators from comparative analysis (MEDIUM). MVP scope is well-defined. |
-| Architecture | HIGH | ratatui official async-template is the direct reference. Patterns (decoupled tick/render, single draw closure, offset-based JSONL tail) are verified from official docs and pixel-agents DeepWiki. |
-| Pitfalls | HIGH (ratatui) / MEDIUM (JSONL) | ratatui pitfalls sourced from official ratatui docs and multiple GitHub issues. JSONL race conditions sourced from pixel-agents DeepWiki and community discussions — valid but less formally documented. |
+| Stack | HIGH | Only one new dependency (`pathfinding 4.15.0`); verified on docs.rs; MSRV 1.77.2 confirmed compatible with Rust 1.86; all other features use stdlib only |
+| Features | HIGH | Based on direct first-party codebase analysis; v1.0 feature set is fully known; v1.1 scope is tightly bounded to three additions with clear P1/P2/defer categorization |
+| Architecture | HIGH | Integration points are exact, not estimated — codebase is the primary source; all modified files and call sites named with confirmed line-level detail; v1.0 architecture supplement, not a ground-up design |
+| Pitfalls | HIGH (codebase-derived) / MEDIUM (A* integration specifics) | Desk-slot coupling, path encoding, and tint detection pitfalls verified from live code analysis; A* walking animation composition patterns draw from roguelike conventions rather than prior art specifically in ratatui TUIs |
 
 **Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **JSONL schema field names:** The exact `tool_use` field names used by current Claude Code (particularly for tools like computer, bash, write_file) need validation against a real session file before Phase 4 implementation. The pixel-agents reference uses field names that may have changed.
-- **parentUuid format and reliability:** Sub-agent spawning detection (Phase 5 or v1.x) depends on the parentUuid field being present and consistently populated. This was documented in the JSONL DuckDB analysis source but not formally verified.
-- **notify-debouncer-full async bridge:** The exact tokio bridge pattern for notify-debouncer-full (which uses its own channel type) needs to be validated during Phase 4 implementation. The ARCHITECTURE.md shows the std::sync::mpsc bridge pattern; debouncer-full has a slightly different API.
-- **Terminal emulator character width variance:** Braille and Octant markers from ratatui's Canvas API may render at unpredictable widths. Final sprite character choices (full-block + half-blocks only) should be tested against all three target terminals (iTerm2, Terminal.app, Alacritty) during Phase 2 before the full sprite set is defined.
+- **`OfficeMap` walkable cell bounds:** The exact furniture footprints (wall column counts, desk pixel extents, meeting table cell bounds) need to be cross-referenced against `render/office.rs` constants before building the collision grid. A debug render mode that highlights walkable cells would confirm correctness before pathfinding is integrated.
+- **Worktree hex suffix edge case:** The path encoding pitfall documents a 4-character hex suffix on some `~/.claude/projects/` directory names (for git worktrees). The project filter must be tested against at least one real worktree path. The suffix may not appear in all environments; the test must be explicit, not inferred.
+- **Walk-pose blink variants:** Whether walk-frame poses need full blink variants or whether blinking can be suppressed during the short walk duration is an open design question for Phase 3. At 10Hz, a typical walk is 8–15 ticks; blink probability in that window is roughly 25–40%. A decision is needed before writing sprite selection logic.
 
 ---
 
 ## Sources
 
 ### Primary (HIGH confidence)
-
-- https://docs.rs/ratatui/latest/ratatui/ — ratatui 0.30.0 API, Canvas widget, HalfBlock markers
-- https://ratatui.rs/highlights/v030/ — 0.30.0 feature set and breaking changes
-- https://ratatui.rs/concepts/rendering/ — Immediate-mode rendering, blocking pitfalls, single draw closure
-- https://ratatui.rs/tutorials/counter-async-app/ — tokio::select! fan-in, decoupled tick/render pattern
-- https://ratatui.github.io/async-template/ — Reference async app structure (used as canonical architecture reference)
-- https://ratatui.rs/recipes/apps/panic-hooks/ — Panic hook installation
-- https://docs.rs/notify/latest/notify/ — notify 8.2.0, FSEvents/inotify backends
-- https://docs.rs/notify-debouncer-full/latest/notify_debouncer_full/ — debounce integration
-- https://docs.rs/pathfinding/latest/pathfinding/ — pathfinding 4.15.0, A* API
-- https://docs.rs/tokio/latest/tokio/ — tokio 1.50.0 LTS
-- https://marketplace.visualstudio.com/items?itemName=pablodelucca.pixel-agents — pixel-agents full feature list
-- https://github.com/pablodelucca/pixel-agents — pixel-agents implementation reference (BFS, JSONL parsing, state machine)
-- https://deepwiki.com/pablodelucca/pixel-agents — pixel-agents architecture: fileWatcher, transcriptParser, officeState
-- https://github.com/asheshgoplani/agent-deck — Direct terminal-native competitor reference
+- `src/app.rs`, `src/render/office.rs`, `src/render/sprites.rs`, `src/jsonl.rs`, `src/watcher.rs` — first-party codebase; exact integration points verified by direct read on 2026-03-14
+- https://docs.rs/pathfinding/latest/pathfinding/ — pathfinding 4.15.0, MSRV 1.77.2 confirmed
+- https://docs.rs/pathfinding/latest/pathfinding/directed/astar/fn.astar.html — full `astar()` function signature and example verified
+- https://docs.rs/pathfinding/latest/pathfinding/grid/struct.Grid.html — Grid struct methods verified; decision to use `HashSet` instead confirmed
+- https://ratatui.rs/highlights/v030/ — ratatui 0.30 crossterm_0_28 feature flag confirmed
+- https://doc.rust-lang.org/std/path/struct.Path.html#method.starts_with — `Path::starts_with` stable since Rust 1.0
 
 ### Secondary (MEDIUM confidence)
-
-- https://github.com/ratatui/ratatui/issues/1338 — CPU usage at 60fps static (spin-loop pitfall documented)
-- https://github.com/ratatui/ratatui/issues/1271 — Unicode width misalignment
-- https://liambx.com/blog/claude-code-log-analysis-with-duckdb — JSONL field structure: type, tool_use, parentUuid, sessionId
-- https://databunny.medium.com/inside-claude-code-the-session-file-format-and-how-to-inspect-it-b9998e66d56b — Claude Code session file format
-- https://hoverbear.org/blog/rust-state-machine-pattern/ — Enum FSM design patterns in Rust
-- https://gafferongames.com/post/fix_your_timestep/ — Canonical game loop reference (decoupled tick/render)
-- https://www.fastcompany.com/91497413/this-charming-pixel-art-game-solves-one-of-ai-codings-most-annoying-ux-problems — pixel-agents user reception
+- https://github.com/renerocksai/libtsprites — Unicode terminal sprite techniques (C++ reference; sprite design principles applied)
+- https://gist.github.com/gwpl/e0b78a711b4a6b2fc4b594c9b9fa2c4c — Claude Code `/` → `-` path encoding and hex suffix behavior on worktree paths
+- https://gist.github.com/samkeen/dc6a9771a78d1ecee7eb9ec1307f1b52 — Claude Code JSONL `cwd` field structure (cross-referenced with existing codebase)
+- https://annoraaq.github.io/grid-engine/p/pathfinding-performance/index.html — cardinal vs diagonal movement cost tradeoffs
+- https://code.tutsplus.com/a-pathfinding-for-2d-grid-based-platformers-different-character-sizes--cms-24912t — pathfinding with non-square movement grids
+- Live observation of `~/.claude/projects/` directory naming convention (direct filesystem inspection, 2026-03-14)
+- https://github.com/ratatui/ratatui/issues/1298 — crossterm version compatibility advisory
 
 ### Tertiary (LOW confidence)
-
-- https://crates.io search snippet — clap 4.5.60 version (JS-gated, version from search snippet; pin to `4` in Cargo.toml to be safe)
+- Roguelike convention for 4-frame walk cycles — inferred from genre norms; 2-frame minimum is sufficient for v1.1; 4 frames is the standard polish target
 
 ---
 
-*Research completed: 2026-03-12*
+*Research completed: 2026-03-14*
 *Ready for roadmap: yes*

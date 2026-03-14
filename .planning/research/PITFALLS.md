@@ -1,180 +1,157 @@
 # Pitfalls Research
 
-**Domain:** Rust TUI — game-loop rendering, ASCII sprite animation, real-time file monitoring
-**Researched:** 2026-03-12
-**Confidence:** HIGH (ratatui official docs + community discussions) / MEDIUM (file monitoring, JSONL specifics)
+**Domain:** Rust TUI — sprite redesign, A* walking animations, project directory filtering (v1.1 additions to existing system)
+**Researched:** 2026-03-14
+**Confidence:** HIGH (first-hand codebase analysis, live `.claude/projects/` observation) / MEDIUM (A* integration specifics, ratatui animation patterns)
 
 ---
 
 ## Critical Pitfalls
 
-### Pitfall 1: Terminal Left in Raw Mode After Panic
+### Pitfall 1: Adding Walking Position to AgentState Breaks Desk-Slot Index Coupling
 
 **What goes wrong:**
-The application crashes (panic) while the terminal is in raw mode and alternate screen. The terminal remains stuck — no cursor, no scrollback, keypresses not echoed, shell appears broken. Users have to run `reset` to recover. The panic message itself is invisible because it printed to the alternate screen.
+`render_agents` in `office.rs` pairs agents by Vec index to desk slot index: `agents[i]` renders at `slots[i]`. When walking is added, a moving agent is no longer at its home slot — but if position is stored as a `(u16, u16)` override, the slot-index render loop silently ignores it. Agents teleport back to their desk slot each frame, or the walking position and the slot rendering path conflict.
 
 **Why it happens:**
-`ratatui::init()` enters raw mode and alternate screen. If no panic hook is installed, Rust's default panic handler prints the backtrace but does not call the teardown code. The terminal cleanup only runs on normal exit (via `Drop`), not on panics — unless explicitly configured.
+The current rendering contract is implicit: agent position equals `slots[persona_index]`. There is no `position` field on `AgentState`. Adding A* without first formalizing position ownership means two code paths will write to the same buffer cells in the same frame — the slot renderer draws the sprite at the desk, then the walking renderer draws it mid-path — and whichever runs last wins, but both leave ghost cells from the other's draw pass.
 
 **How to avoid:**
-Call `ratatui::init()` which installs a panic hook automatically (ratatui 0.28+). If constructing the terminal manually, install the hook explicitly:
-```rust
-let original_hook = std::panic::take_hook();
-std::panic::set_hook(Box::new(move |info| {
-    let _ = crossterm::terminal::disable_raw_mode();
-    let _ = crossterm::execute!(std::io::stdout(), crossterm::terminal::LeaveAlternateScreen);
-    original_hook(info);
-}));
+Add a `position: Option<(u16, u16)>` field to `AgentState` that overrides the desk-slot position during walking. Update `render_agents` to use `agent.position.unwrap_or_else(|| slot_position(i))`. When a walk completes, set `position` back to `None`. This makes the contract explicit and keeps rendering in one code path. Never write sprite cells to the buffer from both the slot renderer and a separate walk renderer in the same frame.
+
+**Warning signs:**
+- A "walking" renderer function called from a different call site than `render_agents`
+- `AgentState` has a `walk_path` field but no `current_position` field
+- Sprite ghost artifacts visible at desk slots while agent appears mid-walk
+
+**Phase to address:** Walking Animation phase — before implementing any path-following logic, add and test the position override field.
+
+---
+
+### Pitfall 2: Walking on a Grid Where Terminal Columns Are Not Square Pixels
+
+**What goes wrong:**
+A* is implemented on a grid where one unit equals one terminal cell. The pathfinder produces a path from desk A to desk B in grid coordinates, the sprite is moved one cell per tick — and the movement looks jittery or unnaturally horizontal-biased because a terminal cell is approximately 2:1 width-to-height in most font configurations. Diagonal moves cover less visual distance than straight moves, creating lopsided-looking paths.
+
+**Why it happens:**
+A* on a square grid assumes equal cost in all directions. Terminal cells are ~twice as wide as tall. A path that looks geometrically correct in grid coordinates looks horizontally stretched visually. Additionally, the desk positions in the existing layout use `u16` column/row coordinates — the cluster width is 44 columns but desk rows are ~10 rows apart, so the "office" is visually wider than it is tall. Paths through the aisle that look diagonal on a square grid appear nearly horizontal in the terminal.
+
+**How to avoid:**
+Use cardinal-only movement in A* (no diagonals). This matches how terminal layouts work and looks natural — characters step left/right/up/down one cell at a time. Assign directional cost ratios if needed: vertical moves cost 2 (because one row looks like two columns visually). Pre-validate the office walkable grid against the actual `Rect` dimensions at startup rather than hardcoding it. Test with `--debug` mode and a visible path trace before integrating with the live agent system.
+
+**Warning signs:**
+- A* implementation using `(±1, ±1)` diagonal neighbors
+- Walkable grid dimensions hardcoded to match column count rather than derived from `area.width` and `area.height`
+- Paths that look correct when printed as coordinate pairs but look strange visually
+
+**Phase to address:** Walking Animation phase — define the walkable grid and movement cost model before writing the pathfinder.
+
+---
+
+### Pitfall 3: Sprite Position Off-by-One at Walk Destination Causes Flicker
+
+**What goes wrong:**
+The A* path terminates at coordinates (desk_x, sprite_y) as computed by `desk_slots()`. But `desk_slots()` is called with a `cluster_y0` that depends on `area.top() + WALL_ROWS`, and `cluster_x0` depends on `interior_width` — both derived from the terminal's current `Rect`. If the walk path was computed at one terminal size and the terminal is resized mid-walk, the path's final coordinate no longer matches the desk position, and the sprite stops one cell off. On the next tick, the position is snapped to the desk, creating a one-frame flicker.
+
+**Why it happens:**
+Walking paths are precomputed and stored. Office layout positions are computed at render time from the current `Rect`. These two computations become inconsistent when the terminal is resized. The flicker happens because position override is cleared (walk done) before the destination coordinates are reconciled with the live layout.
+
+**How to avoid:**
+Store walk destinations as desk slot indices (0–7), not absolute buffer coordinates. Resolve the absolute position from the slot index at render time using the current `Rect`. The walk completion check compares current position to the slot's live-resolved coordinate each tick, not a stored coordinate. Alternatively, restart the walk on resize (the walk is short enough that this is acceptable). Add a test: render at 80x24, compute a walk path, assert all path positions fall within the floor area bounds.
+
+**Warning signs:**
+- Walk path stored as `Vec<(u16, u16)>` absolute coordinates
+- Walk completion check is `current_pos == path.last()`  where `path.last()` was computed at startup
+- No handling of terminal resize in the walking state machine
+
+**Phase to address:** Walking Animation phase — encode destinations as slot indices from the start.
+
+---
+
+### Pitfall 4: Project Directory Filter Breaks on Claude Code's Path Encoding Scheme
+
+**What goes wrong:**
+The filter feature tries to match the current working directory against the JSONL session directory to find agents belonging to "this project." The naive approach normalizes `std::env::current_dir()` and compares it to the `cwd` field extracted from JSONL. This fails in practice because the project folder under `~/.claude/projects/` is named with a slash-to-dash encoded path (e.g., `/Users/ashley/proj/vibe-agent-office` → `-Users-ashley-proj-vibe-agent-office`), and the matching logic needs to go through the same encoding to filter correctly.
+
+**Why it happens:**
+Claude Code stores sessions under `~/.claude/projects/[encoded-path]/[uuid].jsonl`. The encoded path replaces every `/` in the absolute path with `-`. The existing `project_name_from_cwd()` function extracts only the last path segment (e.g., `"vibe-agent-office"`) from the `cwd` field inside the JSONL — it does not reconstruct or match the full path. A filter that calls `current_dir()` and does a suffix match on the project name will falsely include sessions from any project with the same directory basename across all of the user's projects.
+
+**Observed real encoding (from live `.claude/projects/`):**
 ```
-Also implement signal handling for SIGTERM/SIGINT via the `ctrlc` or `signal-hook` crates.
-
-**Warning signs:**
-- Running the binary in a terminal session that survives a crash and the prompt looks garbled
-- Any `unwrap()` or `expect()` call anywhere in the rendering path without this hook installed
-
-**Phase to address:** Phase 1 (Project scaffold / rendering foundation) — install panic hook before writing any other code.
-
----
-
-### Pitfall 2: Spin-Loop Rendering Pegs CPU at 100%
-
-**What goes wrong:**
-The game loop renders unconditionally every iteration with no sleep or rate limiting. On a system with active agents, the application consumes an entire CPU core just drawing characters. The ratatui async-template pattern shows static content at 60 FPS using 50% of a core in debug builds, 7% in release. With animation ticks plus file events, this is worse.
-
-**Why it happens:**
-Ratatui is immediate mode: it redraws everything every call. Developers port the "while true: draw()" pattern from simple examples into production. There is no built-in frame rate cap. Mouse movement events alone can cause 100+ redraws per second if not filtered.
-
-**How to avoid:**
-Decouple the render tick from the event tick. Use a fixed render interval (e.g., 50ms = 20fps for TUI animation, or 33ms = 30fps) via `tokio::time::interval` or a dedicated render-event approach:
-```rust
-// Send a Render event only every 50ms on a separate task
-tokio::spawn(async move {
-    let mut interval = tokio::time::interval(Duration::from_millis(50));
-    loop {
-        interval.tick().await;
-        let _ = tx.send(AppEvent::Render).await;
-    }
-});
+/Users/ashley.rhodes/proj/scripts/learning-projects/vibe-agent-office
+→ -Users-ashley-rhodes-proj-scripts-learning-projects-vibe-agent-office
 ```
-Do not call `terminal.draw()` on every keypress or file-change event. Separate "state update" from "render".
+The encoded name is deterministic: replace each `/` with `-`. Note: some session dirs include a short hex suffix (4 chars), likely for disambiguation when the same path is used with different git worktrees.
+
+**How to avoid:**
+Implement `cwd_to_project_dir_name(cwd: &str) -> String` that replicates Claude's encoding: `cwd.replace('/', "-")`. In the filter, compare `env::current_dir()` encoded via this function against the name of each JSONL's parent directory under `~/.claude/projects/`. Fall back to matching on the `cwd` field inside each JSONL directly when the directory match is ambiguous. Test against real `~/.claude/projects/` paths, not synthetic ones — the hex suffix edge case must be handled.
 
 **Warning signs:**
-- `htop` showing the binary at >20% CPU when no agents are active
-- The render loop has no `sleep` or `interval.tick().await`
-- `terminal.draw()` is called inside the event handler rather than in a separate render phase
+- Filter logic uses `project_name_from_cwd()` (which returns only the last segment) for the full-path match
+- No test comparing encoded paths against actual `~/.claude/projects/` directory names
+- Filter works in one demo project but silently includes sessions from unrelated projects with the same folder name
 
-**Phase to address:** Phase 1 (Rendering foundation) — build the loop correctly from the start. Retrofitting rate-limiting after the fact requires restructuring the entire event loop.
+**Phase to address:** Project Filtering phase — implement and test path encoding before integrating the filter into `scan_claude_projects`.
 
 ---
 
-### Pitfall 3: Unicode Block Character Width Misalignment Breaks Sprite Layout
+### Pitfall 5: Redesigned Sprites Break the `apply_status_tint` EMPTY Cell Detection
 
 **What goes wrong:**
-The 5x5 sprites use Unicode block characters (U+2580–U+259F, Braille U+2800–U+28FF, or similar). Different terminal emulators disagree on whether these characters are 1 or 2 columns wide. Sprites render correctly in iTerm2 but appear squished or offset in Terminal.app. Braille characters specifically — their rendered width depends on the font and terminal.
+The current `apply_status_tint` function identifies transparent (EMPTY) cells by checking `cell.symbol() != " "`. The new sprite designs add more detail and may use space characters as actual visual elements (e.g., a space with a non-Reset background color for a clothing pattern). After the redesign, `apply_status_tint` incorrectly skips these cells — leaving colored background cells untinted — producing a visual glitch where part of the sprite responds to status tinting and part does not.
 
 **Why it happens:**
-The Unicode standard does not definitively assign display widths to all block/Braille characters. The `unicode-width` crate (which ratatui uses) may report 1 column for a character that a font renders at 2 columns. Ratatui has had multiple bug reports on this: Issues #75, #1271, #1396 (Korean), and a fix in v0.26.3 rewrote line/span rendering for multi-byte wide characters. Even after fixes, cross-terminal consistency is not guaranteed.
+`EMPTY` is defined as `(" ", Color::Reset, Color::Reset)`. The tint skip condition checks only the symbol (`" "`), not the background color. Any SpriteCell that uses a space character with a visible background (e.g., a colored backdrop for a shirt detail) looks like EMPTY to the tint logic, but is actually a visible pixel.
 
 **How to avoid:**
-- Restrict the sprite palette to characters with unambiguous width: full-block U+2588, half-blocks U+2580/U+2584, and standard ASCII. Avoid Braille and emoji in sprites.
-- Test on iTerm2, Terminal.app, and Alacritty during the sprite design phase.
-- Represent each sprite as a `&[[char; 5]; 5]` array and write a test that renders a known sprite into a ratatui `Buffer` and asserts exact cell positions — catching width regressions early.
-- Keep sprites entirely within the standard block elements range (U+2580–U+259F) where ratatui's handling is well-tested.
+Update `apply_status_tint` to match the full EMPTY definition: skip only when `symbol == " " && bg == Color::Reset`. Since the function reads from the buffer (not the sprite array directly), check `cell.style().bg == Some(Color::Reset) || cell.style().bg == None` in addition to `cell.symbol() == " "`. Write a render test that draws a redesigned sprite, applies tint, and asserts the colored-background space cells received the tint modifier.
 
 **Warning signs:**
-- Sprite looks correct in one terminal but columns are shifted in another
-- Using Braille or emoji characters in sprites
-- No cross-terminal integration test for the sprite renderer
+- New sprites use `(" ", COLOR_X, RESET)` or `(" ", RESET, COLOR_X)` cells for visual detail
+- `apply_status_tint` only checks `cell.symbol() != " "` without checking background
+- Tinting looks partial or patchy on the new designs in the demo
 
-**Phase to address:** Phase 2 (Sprite / office rendering) — validate character choices against all target terminals before building the full sprite system.
+**Phase to address:** Sprite Redesign phase — update `apply_status_tint` as part of the sprite redesign work, not after.
 
 ---
 
-### Pitfall 4: JSONL Transcript Events Are Missed Due to File-Read Race
+### Pitfall 6: Walking Frame Animation Conflicts with Existing Blink Cycle
 
 **What goes wrong:**
-The file watcher fires a modify event for a JSONL file, the code seeks to the last-read offset, reads new lines — but Claude Code wrote multiple lines in a single flush between the previous read and this one. If the read happens before Claude Code finishes writing all lines of a single turn, you get partial lines (truncated JSON), causing parse errors. Alternatively, if the watcher fires late, you miss the event entirely and only catch up on the next poll.
+The existing system uses `is_blinking: bool` (toggled by `blink_phase % 40 == 0`) to select the blink sprite variant. Walking frames add a third dimension to sprite selection: pose (0/1/2), blink state (true/false), and walk frame (0/1/2 for stride cycle). The `pose_sprite(persona, pose, is_blinking)` function signature must be extended. If the walking frame is bolted on as a separate render call rather than integrated into the sprite selection, the blink and walk layers overwrite each other in the buffer.
 
 **Why it happens:**
-The `notify` crate on macOS uses FSEvents, which can batch and delay filesystem events. Claude Code appends multiple JSONL records per turn (tool_use, tool_result, turn_duration). These arrive close together in time. A single FSEvents callback may represent several writes. Reading only "new bytes since last position" with a single `BufReader` pass can catch a write mid-line.
+`pose_sprite` returns `&'static Sprite` indexed by `[persona][pose][blink]`. Adding a walk frame requires a 4th dimension. A developer might add walking sprites as a separate `WALK_POSES` array and call `render_sprite` twice in the same frame — once for the walk frame and once for the blink state — letting the second call overwrite the first.
 
 **How to avoid:**
-- Store a byte offset per watched file. On each notify event, read all complete lines (ending in `\n`) from the last offset. Stop at any partial line; do not attempt to parse it.
-- Use `notify-debouncer-full` to coalesce rapid successive events into a single callback with a 100–200ms debounce window — this gives Claude Code time to finish writing a complete turn before you read.
-- Fall back to a 2-second poll interval as a backstop (the pixel-agents reference project uses this exact hybrid approach).
-- Never parse JSONL lines that lack a trailing newline; buffer them for the next read cycle.
+Add walking frames as additional pose indices or as a parallel array selected before calling `render_sprite` — not as a separate render call. The selection logic should be: if walking, use walk frame sprite; otherwise use `pose_sprite(persona, activity_pose, is_blinking)`. Single render call per agent per frame. Walking frames should also have blink variants if the walk cycle is long enough that a blink is likely during it.
 
 **Warning signs:**
-- `serde_json::from_str` returning errors for `unexpected end of input`
-- Agent state flickering between active/idle rapidly
-- Missing tool-start events with corresponding tool-done events arriving
+- Two calls to `render_sprite` for the same agent in the same frame
+- `WALK_POSES` defined but `pose_sprite` not updated to use it
+- Blinking stops working when an agent is walking
 
-**Phase to address:** Phase 3 (JSONL file monitoring) — implement the byte-offset + debounce pattern from day one, not after seeing flicker in practice.
+**Phase to address:** Walking Animation phase — extend sprite selection before adding walk frames.
 
 ---
 
-### Pitfall 5: Agent Discovery Misses New Sessions or Stales on Dead Sessions
+### Pitfall 7: Filter Hides All Agents When `current_dir()` Does Not Match Any Session
 
 **What goes wrong:**
-The watcher is set up once at startup pointing at `~/.claude/projects/`. New agent sessions that start after the binary launches are never discovered. Dead sessions (agents that exited) continue showing as present. The office ends up with phantom agents or missing new arrivals.
+The project filter is enabled and `env::current_dir()` returns a path that has no matching JSONL session (e.g., user ran `office-minions` from their home directory, or the binary was installed globally and run from a context outside any Claude project). The office shows zero agents with no explanation. The user thinks the app is broken or no agents are running.
 
 **Why it happens:**
-Watching a directory for new files requires recursive watching or watching the parent. `notify::RecommendedWatcher` with a non-recursive watch on `~/.claude/projects/` will see `Create` events for new project subdirectories but not for new `.jsonl` files created inside new subdirectories (because those aren't watched yet). Developers often set up watches on known files only.
+Filtering is a binary decision: either match current project or show all. A strict filter with no fallback silently produces an empty office. The existing "No agents" state (visible status bar message) handles this visually, but the user does not know whether zero agents means "no agents running" or "filter excluded all agents."
 
 **How to avoid:**
-- Use recursive directory watching (`RecursiveMode::Recursive`) on `~/.claude/projects/` from the start.
-- On a `Create` event for a new `.jsonl` file, add it to the tracked set and begin tailing it.
-- On a `Remove` or after N seconds of no activity (e.g., 30s), mark an agent as offline and after a further timeout remove its character from the office.
-- Perform an initial directory scan at startup to discover pre-existing sessions before setting up the watcher (the watcher won't emit events for files that already exist).
+Make filtering opt-in, not the default. Provide a `--filter-project` / `--project-dir PATH` flag rather than automatically filtering based on `current_dir()`. When filtering is active and zero agents match, display a distinguishable message: "Filtering to: [path] — no agents found" vs the unfiltered "No active agents." Never silently produce an empty office without an explanation. The fallback behavior (no flag = show all) preserves the existing behavior and avoids breaking current users.
 
 **Warning signs:**
-- Starting a new agent instance while the binary is running and no new character appears
-- Agents that stopped hours ago still appearing as active
-- Startup scan and watch setup are in different code paths with no reconciliation
+- Auto-detection of "current project" with no CLI flag to disable it
+- Status bar shows same "No active agents" message whether filtering is active or not
+- No test for the zero-match case with filtering enabled
 
-**Phase to address:** Phase 3 (JSONL file monitoring) — design agent lifecycle (discovery, active, stale, removed) as a state machine before implementing watch logic.
-
----
-
-### Pitfall 6: Activity State Derived from Incomplete JSONL Signal Set
-
-**What goes wrong:**
-The application derives agent state (idle, typing, reading, thinking) by checking for `tool_use` records. It correctly shows "working" when a tool is active, but misses: text-only turns (no tool calls), turns where Claude is "thinking" (extended thinking blocks), and the transition back to idle. The result is agents stuck in "working" animation or snapping incorrectly to idle.
-
-**Why it happens:**
-The JSONL format does not have an explicit "agent is idle, waiting for user" record. The pixel-agents project discovered this empirically: `turn_duration` records are reliable (~98%) for tool-using turns but are never emitted for text-only turns. This requires a separate idle timeout (pixel-agents uses 5 seconds). Without this, text-only turns keep the agent in "working" state indefinitely.
-
-**How to avoid:**
-Implement a two-signal idle detection strategy matching what pixel-agents uses:
-1. `system` record with `subtype: "turn_duration"` → agent completed a tool-using turn → set idle
-2. Text-idle timer (5 seconds after last `assistant` record with no tool calls) → set idle
-Also handle `progress` records for subagent detection. Build this as a typed state machine, not an ad-hoc flag.
-
-**Warning signs:**
-- Agents stuck in "typing" or "working" animation after their command completes
-- No idle timer logic visible in the JSONL parser
-- Agent state transitions handled with boolean flags rather than an explicit state enum
-
-**Phase to address:** Phase 3 (JSONL monitoring) + Phase 4 (activity-to-animation mapping). The state machine design must precede animation binding.
-
----
-
-### Pitfall 7: Multiple `terminal.draw()` Calls Per Loop Iteration
-
-**What goes wrong:**
-A developer attempts to render the office layout in one draw call and sprites in a second draw call within the same loop iteration. Only the final call renders. Everything drawn in the first call is silently discarded. The office background never appears, or sprites never appear, depending on call order.
-
-**Why it happens:**
-Ratatui uses double buffering. Each `terminal.draw()` creates a fresh buffer, renders into it, diffs against the previous frame, and flushes the diff. The second call starts with a buffer that reflects the first call's output as the "previous state," meaning the first call's changes are treated as already present and not re-emitted. The result is only the second call's content is visible.
-
-**How to avoid:**
-All widgets for a frame — background, walls, floors, sprites, speech bubbles, status bar — must be rendered inside a single `terminal.draw(|frame| { ... })` closure. Compose rendering by calling sub-render functions with sub-areas, not by calling `terminal.draw()` multiple times.
-
-**Warning signs:**
-- More than one `terminal.draw(` anywhere in the event loop
-- A "layer" or "background" rendering function that calls draw separately from "sprite" rendering
-
-**Phase to address:** Phase 2 (Office rendering) — establish the single-draw-call architecture before adding any layers.
+**Phase to address:** Project Filtering phase — design the UX for the empty state and the CLI flag before implementing detection logic.
 
 ---
 
@@ -182,12 +159,12 @@ All widgets for a frame — background, walls, floors, sprites, speech bubbles, 
 
 | Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |----------|-------------------|----------------|-----------------|
-| `unwrap()` all JSONL parse results | Fast to write | Crashes on malformed lines; Claude Code occasionally writes progress records that don't match expected schema | Never in file-watch path; always return `Option`/`Result` |
-| Hardcode `~/.claude/projects` path | Simpler startup | Fails for non-default Claude Code installs; won't work if Anthropic changes the path | MVP only if documented; expose as CLI arg by Phase 3 |
-| Single `Arc<Mutex<AppState>>` for all shared state | Simple mental model | Render thread holds lock while file-watcher tries to update; deadlock or dropped frames at high agent counts | Acceptable in Phase 1; refactor to message-passing channels before Phase 4 |
-| Skip agent removal logic | Fewer states to handle | Dead agents accumulate; office fills with zombie characters over long sessions | Never; implement stale-detection in the same phase as discovery |
-| Re-scan entire JSONL file on each change event | Simplest implementation | O(n) re-read of potentially large files (long Claude sessions); causes lag with older sessions | Only acceptable for initial prototype (Phase 1 demo). Switch to byte-offset tracking in Phase 3 |
-| Static tick rate regardless of terminal size | Simpler loop | Large terminals (200+ cols) take longer to diff and flush; 60fps becomes unachievable on big screens | Use adaptive tick rate or cap at 20fps as the default |
+| Hardcoding walk waypoints as absolute `(u16, u16)` constants | Faster to implement | Breaks on terminal resize; must be recomputed if layout changes | Never — always derive from slot indices and current `Rect` |
+| Implementing A* on a fixed 44×15 grid instead of deriving grid from `area` | Simpler grid setup | Waypoints outside actual floor area; furniture collision map wrong on narrow terminals | Never for release; acceptable in initial dev/testing with `--debug` only |
+| Adding `walk_path: Vec<(u16, u16)>` directly to `AgentState` | Obvious location | `AgentState` grows in size; cloned on every `agents.clone()` call; path is recomputed less often than needed | Acceptable if path is `Option<Vec<_>>` and only populated when walking |
+| Matching project filter on last path segment only | Simple to implement | False matches when two projects share a directory name (e.g., multiple `src` or `main` dirs) | Never — always use full path encoding match |
+| Making filter auto-detect from `current_dir()` without a CLI flag | Feels magical | Breaks in unexpected run contexts; empty office with no explanation | Never without a clear override flag |
+| Increasing sprite grid from 5×5 without updating all consumers (`apply_status_tint`, speech bubble positioning, `SPRITE_HEIGHT` constant) | More sprite detail | Bubble appears above/below wrong position; tint region misses new cells | Never — any sprite size change must update all callers in one PR |
 
 ---
 
@@ -195,11 +172,12 @@ All widgets for a frame — background, walls, floors, sprites, speech bubbles, 
 
 | Integration | Common Mistake | Correct Approach |
 |-------------|----------------|------------------|
-| `notify` crate on macOS | Using `RecommendedWatcher` and assuming all writes fire immediate events | FSEvents coalesces events; use `notify-debouncer-full` with 100-200ms debounce + poll fallback |
-| Claude Code JSONL files | Watching only files present at startup | Use recursive watch on the projects root; handle `Create` events to add new session files dynamically |
-| Claude Code JSONL schema | Parsing all records as the same struct | Records have different types (`user`, `assistant`, `system`, `progress`); use a tagged enum; unknown types must be silently ignored to survive future Claude Code updates |
-| `crossterm` raw mode + `tokio` | Spawning the render loop as a normal `tokio::spawn` task and doing blocking I/O in it | Use `tokio::task::spawn_blocking` for anything touching raw terminal I/O, or keep the render loop on the main thread |
-| Terminal resize events | Not handling `Event::Resize(w, h)` | Ratatui automatically adjusts its internal buffer on resize, but app-level layout calculations using stored width/height become stale; always re-derive layout from `frame.size()` inside `terminal.draw()` |
+| A* pathfinder + office layout | Computing walkable grid at compile time (const) | Derive walkable grid from the current `area: Rect` at runtime; furniture positions are also layout-relative |
+| AgentState + walking position | Storing absolute terminal coordinates in `AgentState` | Store desk slot index as home; store walk step index into a path; resolve absolute coords at render time |
+| Path encoding for project filter | Using `project_name_from_cwd()` (last segment only) for full-path matching | Implement `cwd_to_encoded_dir(cwd: &str) -> String` doing `replace('/', "-")` and match against the actual directory name under `~/.claude/projects/` |
+| Walking animation + fade_progress | Starting walk while `fade_progress < 1.0` (agent still fading in) | Gate walk trigger on `fade_progress >= 1.0`; don't start walking until agent is fully visible |
+| Walking animation + blink cycle | Walk frame selection in a separate branch that ignores `is_blinking` | Integrate walk frame + blink into one sprite selection function returning `&'static Sprite` |
+| New sprite dimensions + speech bubble | Speech bubble uses `SPRITE_HEIGHT: u16 = 5` hardcoded in `render_speech_bubble` | If sprite grid size changes, update the `SPRITE_HEIGHT` constant and all offset calculations in one commit |
 
 ---
 
@@ -207,11 +185,10 @@ All widgets for a frame — background, walls, floors, sprites, speech bubbles, 
 
 | Trap | Symptoms | Prevention | When It Breaks |
 |------|----------|------------|----------------|
-| Uncapped render loop | Binary pegs one CPU core; fan noise with 0 agents | Decouple render tick (≤20fps) from event processing | Immediately on first run |
-| Full JSONL re-scan on every file event | Noticeable UI stutter when a session file is >1MB (long sessions) | Maintain byte offset per file; only read appended bytes | Sessions > ~500 turns |
-| `Arc<Mutex<AppState>>` held across render | Render frame drops if file-watcher updates state mid-draw | Use mpsc channel: watcher sends `AgentEvent` messages; render loop drains channel before drawing | Scales to ~5 concurrent agents; breaks with 10+ |
-| Allocating new `String`s for every sprite frame | High GC pressure at 20fps × N agents | Pre-compute static sprite frames as `&'static str` constants; index by animation state | Visible with 8+ animated agents |
-| Rebuilding the entire office buffer from scratch every frame | High diffing overhead for static elements | Mark the static office layout as a "background" computed once; only update cells that change (sprite positions, speech bubbles) | Large terminals (>150 cols wide) |
+| Re-running A* every tick for each walking agent | CPU spike to 20%+ with 4+ walking agents at 10Hz | Pre-compute path once when walk starts; store as `Vec<(u16, u16)>`; advance step index each tick | With 4+ simultaneous walkers at 10Hz |
+| Allocating a new walkable grid `Vec` on every tick | Allocation pressure at 10Hz; increased GC pauses | Pre-allocate walkable grid once at startup; update only when terminal resizes | With any animation; ratatui TUIs are sensitive to allocation in the hot path |
+| Re-encoding all `cwd` fields on every JSONL scan to apply filter | Extra string allocations on every startup scan | Encode the filter path once at startup (`env::current_dir()` → encoded string); store in `AppConfig` |At startup only, but wastes time proportional to number of JSONL files |
+| Walking path includes furniture collision cells not updated after terminal resize | Agent appears to walk through desk | Invalidate cached walkable grid on `Event::Resize`; recompute next time a walk is needed | On any terminal resize while an agent is walking |
 
 ---
 
@@ -219,26 +196,25 @@ All widgets for a frame — background, walls, floors, sprites, speech bubbles, 
 
 | Pitfall | User Impact | Better Approach |
 |---------|-------------|-----------------|
-| No agents visible at launch (empty office) | User thinks the app is broken; no feedback on what JSONL path is being watched | Show the watched directory path and "No active agents found" message in the office; display agent count in status bar |
-| Agent character teleports from desk to desk instantly | Jarring, breaks the "alive" feel that is the core value prop | Implement walking animation between positions; use A* or simple direct-path movement over multiple frames |
-| All agents look identical | Impossible to tell agents apart when 3+ are running | Assign distinct colors or distinct sprite variants per agent; seed variant from session ID hash |
-| Speech bubble shows raw JSONL tool names (e.g., `computer`) | Confusing to users who don't know Claude's internal tool names | Map tool names to human-readable labels: `computer` → "browsing web", `bash` → "running command", `write_file` → "writing code" |
-| Application exits silently on terminal resize below minimum | User loses monitoring without knowing why | Enforce minimum size (80x24) with a visible message: "Terminal too small — resize to continue" rather than panicking or exiting |
-| No indication the app is connected to live data | User unsure if they're seeing real activity or a frozen state | Show a "last updated" timestamp or a subtle heartbeat animation in the status bar |
+| Agent starts walking the instant activity status changes | Too twitchy — agents will walk every few seconds for each tool call | Trigger walk only on major state transitions (Idle → Working, Working → Idle); not on every tool activity sub-change |
+| Multiple agents walking simultaneously overlap each other mid-path | Visual chaos; sprites overwrite each other at shared buffer cells | Stagger walk start times; give walking agents priority on shared cells; or limit to one walker at a time |
+| Walking agent's speech bubble stays anchored to the desk slot (old position) | Bubble appears to float disconnected from the agent | Bubble position must follow `agent.position` (the live walk position), not the slot origin |
+| Filter removes agents mid-session (user switches CWD after launch) | Agent disappears unexpectedly | Filter is evaluated at startup only; do not re-filter on CWD changes during a session |
+| Redesigned sprites are larger than 5×5 but label offset not updated | Labels overlap the sprite body or float too far below | `LABEL_OFFSET` constant in `office.rs` and `SPRITE_HEIGHT` in `render_speech_bubble` must be updated together with any sprite dimension change |
+| New walk-to-whiteboard destination is off-screen on narrow terminals | Agent disappears off the left/right edge mid-walk | Validate all named waypoints (desk, whiteboard, meeting table, water cooler) are within `area` bounds before starting walk; skip waypoints that fall outside |
 
 ---
 
 ## "Looks Done But Isn't" Checklist
 
-- [ ] **Panic hook:** Terminal cleanup installed via `ratatui::init()` or explicit panic hook — verify by intentionally panicking and checking shell state
-- [ ] **CPU idle test:** `htop` shows <5% CPU when no agents are running and no file changes are occurring — verify with `perf` or Activity Monitor
-- [ ] **New agent discovery:** Start the binary, then launch a new Claude Code session in a different terminal — verify a new character appears within ~5 seconds
-- [ ] **Agent removal:** Kill a Claude Code session that was being tracked — verify the character eventually disappears (within stale timeout)
-- [ ] **Partial line safety:** Truncate a JSONL file mid-line in a test — verify no panic, no corrupted state, recovery on next read
-- [ ] **Unicode width cross-terminal:** Display the full office with sprites in iTerm2, Terminal.app, and Alacritty — verify no misalignment
-- [ ] **Terminal resize:** Drag terminal to minimum size then back — verify no panic, layout re-adapts correctly
-- [ ] **Long session file:** Test with a 10,000-line JSONL file (long Claude session) — verify no lag spike on subsequent appends
-- [ ] **`cargo install` smoke test:** Install from a clean environment, run without arguments — verify it finds the correct transcript directory and shows a useful empty state
+- [ ] **Walking position field:** `AgentState.position` exists and `render_agents` uses it — verify by logging position during a walk and confirming sprite follows path in `--debug` mode
+- [ ] **Walk destination as slot index:** Path terminus resolves to `slots[i].sprite_x/y` at render time, not a stored `(u16, u16)` — verify by resizing terminal mid-walk and confirming agent reaches correct desk
+- [ ] **EMPTY cell tint detection:** Redesigned sprites with background-colored space cells receive status tint — verify by checking all new `SpriteCell` definitions where `sym == " "` and `bg != Color::Reset`
+- [ ] **Path encoding match:** `cwd_to_encoded_dir("/Users/x/my-project")` returns `"-Users-x-my-project"` — compare against live `ls ~/.claude/projects/` output
+- [ ] **Filter zero-match UX:** When `--project-dir` matches no sessions, status bar shows the filtered path name, not the generic "No active agents" message — verify with a nonsense path argument
+- [ ] **Speech bubble follows walker:** While an agent is walking, the speech bubble renders at the walk position, not the home desk slot — verify in `--debug` mode with a forced active speech bubble
+- [ ] **Blink cycle during walk:** An agent that is mid-walk still blinks at the correct tick interval — verify by counting tick frames during a walk in `--debug` mode
+- [ ] **Worktree hex suffix handling:** Project filter matches correctly when the `~/.claude/projects/` directory name includes a 4-character hex suffix — test against at least one real worktree session
 
 ---
 
@@ -246,12 +222,12 @@ All widgets for a frame — background, walls, floors, sprites, speech bubbles, 
 
 | Pitfall | Recovery Cost | Recovery Steps |
 |---------|---------------|----------------|
-| Spin-loop CPU pegging | MEDIUM | Restructure event loop to separate render interval from event handling; requires touching the core loop |
-| Terminal stuck in raw mode | LOW | Add panic hook; one-time change to initialization code |
-| Unicode sprite misalignment | HIGH | Must audit and redesign sprite character set; affects all sprite definitions if widespread |
-| JSONL race / partial-line crashes | MEDIUM | Add byte-offset tracking and line-completeness check to file reader; isolated module change |
-| Agent discovery not working | MEDIUM | Switch from file-specific watch to recursive directory watch; requires changing watcher setup and add/remove logic |
-| Activity state machine bugs | HIGH | Requires logging real JSONL sessions, manually tracing state, and rewriting state machine; hard to unit-test without real Claude Code output |
+| Walking position breaks slot-index rendering | HIGH | Add `position` field to `AgentState`; refactor `render_agents` to use it; retest all render paths |
+| Path encoding mismatch silently matches wrong projects | MEDIUM | Implement `cwd_to_encoded_dir`; add integration test against real `~/.claude/projects/` structure |
+| EMPTY detection regression in `apply_status_tint` | MEDIUM | Update detection condition from `symbol != " "` to `symbol != " " || bg != Reset`; rerun visual tests |
+| Walk path absolute coordinates stale after resize | MEDIUM | Change path storage from `Vec<(u16, u16)>` to `Vec<usize>` (slot step indices); resolve coordinates at render time |
+| Speech bubble anchored to desk instead of walker | LOW | Change bubble position argument from `slot.sprite_x/y` to `agent.position.unwrap_or(slot)` |
+| Filter hides all agents with no explanation | LOW | Add filter-active message to status bar; gate filter on explicit CLI flag |
 
 ---
 
@@ -259,40 +235,28 @@ All widgets for a frame — background, walls, floors, sprites, speech bubbles, 
 
 | Pitfall | Prevention Phase | Verification |
 |---------|------------------|--------------|
-| Terminal left in raw mode after panic | Phase 1: Scaffold & rendering foundation | Intentional panic test in dev; `reset` not needed after crash |
-| Spin-loop CPU pegging | Phase 1: Rendering foundation | `top`/Activity Monitor shows <5% idle CPU |
-| Multiple `terminal.draw()` calls | Phase 2: Office rendering | Code review: single draw closure per loop iteration |
-| Unicode block character width misalignment | Phase 2: Sprite design | Cross-terminal visual test with all target emulators |
-| JSONL partial-line race condition | Phase 3: File monitoring | Unit test with truncated files; no parse errors |
-| Agent discovery misses new sessions | Phase 3: File monitoring | Integration test: start binary, launch new session, verify detection |
-| Activity state machine incompleteness | Phase 3 + Phase 4: Monitoring + Animation | Test against recorded JSONL captures including text-only turns |
-| Full JSONL re-scan on every event | Phase 3: File monitoring | Benchmark with 10k-line file; measure read latency |
-| `Arc<Mutex>` contention causing dropped frames | Phase 4: Multi-agent + animation | Load test with 8 simulated agents; measure frame rate |
-| Zombie agents accumulating | Phase 3: File monitoring | Run for 2 hours; verify agent count matches active sessions |
+| Walking position breaks slot-index coupling | Walking Animation phase — add position field first | `render_agents` uses position override; no ghost cells at desk slot during walk |
+| Terminal aspect ratio distorts A* paths | Walking Animation phase — cost model design | Cardinal-only movement confirmed; paths look natural in `--debug` mode |
+| Walk destination off-by-one on resize | Walking Animation phase — store slot index not coords | Resize terminal mid-walk; agent reaches correct desk |
+| Path encoding breaks project filter | Project Filtering phase — implement encoding before filter logic | `cwd_to_encoded_dir` unit test + comparison against live `~/.claude/projects/` |
+| EMPTY cell tint regression | Sprite Redesign phase — update `apply_status_tint` as part of redesign | Visual regression test: all visible cells (including bg-colored spaces) receive tint |
+| Walk frame conflicts with blink cycle | Walking Animation phase — extend sprite selection first | Blinking works during walk in `--debug` mode; no double `render_sprite` calls per agent |
+| Zero-match filter UX | Project Filtering phase — UX design before implementation | `--project-dir /nonexistent` shows "Filtering to: /nonexistent — no agents found" |
+| Speech bubble detaches from walker | Walking Animation phase — bubble position derived from agent.position | Bubble follows sprite mid-walk in `--debug` mode |
 
 ---
 
 ## Sources
 
-- [ratatui FAQ — official gotchas](https://ratatui.rs/faq/)
-- [ratatui rendering concepts — immediate mode, blocking pitfalls](https://ratatui.rs/concepts/rendering/)
-- [ratatui best practices discussion #220](https://github.com/ratatui/ratatui/discussions/220)
-- [ratatui rendering best practices discussion #579 — manual cursor vs frame-based](https://github.com/ratatui/ratatui/discussions/579)
-- [ratatui panic hooks recipe](https://ratatui.rs/recipes/apps/panic-hooks/)
-- [ratatui CPU usage discussion #89 — spin loop, render throttling](https://github.com/ratatui/ratatui-website/discussions/89)
-- [ratatui CPU usage issue #1338 — 50% CPU from 60fps static](https://github.com/ratatui/ratatui/issues/1338)
-- [ratatui Unicode width issue #1271](https://github.com/ratatui/ratatui/issues/1271)
-- [ratatui Unicode width issue #75 — emojis and buffer](https://github.com/ratatui/ratatui/issues/75)
-- [ratatui Korean char rendering issue #1396](https://github.com/ratatui/ratatui/issues/1396)
-- [notify crate — debounce, FSEvents, kqueue](https://github.com/notify-rs/notify)
-- [notify-debouncer-full docs](https://docs.rs/notify-debouncer-full)
-- [Rust notify crate: missed events discussion](https://users.rust-lang.org/t/how-to-make-good-usage-of-the-notify-crate-for-responsive-events/55891)
-- [pixel-agents DeepWiki — JSONL parsing, idle detection, race conditions](https://deepwiki.com/pablodelucca/pixel-agents)
-- [Claude Code JSONL session format — Inside Claude Code](https://databunny.medium.com/inside-claude-code-the-session-file-format-and-how-to-inspect-it-b9998e66d56b)
-- [Fix Your Timestep — canonical game loop reference](https://gafferongames.com/post/fix_your_timestep/)
-- [Effective Rust — deadlock warnings with Arc<Mutex>](https://effective-rust.com/deadlock.html)
-- [ratatui async event stream tutorial](https://ratatui.rs/tutorials/counter-async-app/async-event-stream/)
+- Direct analysis of `/Users/ashley.rhodes/proj/scripts/learning-projects/vibe-agent-office/src/` codebase (app.rs, render/office.rs, render/sprites.rs, jsonl.rs)
+- Live observation of `~/.claude/projects/` directory naming: `/Users/ashley.rhodes/proj/scripts/learning-projects/vibe-agent-office` → `-Users-ashley-rhodes-proj-scripts-learning-projects-vibe-agent-office`
+- [Claude Code directory migration guide (gwpl gist)](https://gist.github.com/gwpl/e0b78a711b4a6b2fc4b594c9b9fa2c4c) — confirms `/` → `-` encoding scheme and hex suffix on worktree paths
+- [pathfinding crate docs](https://docs.rs/pathfinding/latest/pathfinding/) — Rust A* implementation reference
+- [Grid Engine pathfinding performance](https://annoraaq.github.io/grid-engine/p/pathfinding-performance/index.html) — cardinal vs diagonal cost tradeoffs
+- [A* for 2D Grid — Different Character Sizes (Envato Tuts+)](https://code.tutsplus.com/a-pathfinding-for-2d-grid-based-platformers-different-character-sizes--cms-24912t) — notes on pathfinding with non-square movement grids
+- [ratatui tachyonfx](https://github.com/ratatui/tachyonfx) — animation composition patterns for ratatui
+- [std::env::current_dir Rust docs](https://doc.rust-lang.org/std/env/fn.current_dir.html) — `current_dir()` behavior and error cases
 
 ---
-*Pitfalls research for: Rust TUI game-loop rendering, ASCII sprite animation, JSONL file monitoring (vibe-agent-office)*
-*Researched: 2026-03-12*
+*Pitfalls research for: v1.1 additions — sprite redesign, A* walking animations, project directory filtering (vibe-agent-office)*
+*Researched: 2026-03-14*

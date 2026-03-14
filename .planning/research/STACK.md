@@ -1,126 +1,166 @@
 # Stack Research
 
-**Domain:** Rust TUI — ASCII pixel-art agent visualization with file monitoring and pathfinding
-**Researched:** 2026-03-12
-**Confidence:** HIGH (core stack verified via docs.rs; supporting libraries verified via official docs and crates.io)
+**Domain:** Rust TUI — v1.1 additions: redesigned sprites, A* walking animations, project directory filtering
+**Researched:** 2026-03-14
+**Confidence:** HIGH (core libraries verified via docs.rs and official documentation)
+
+---
+
+> **Scope note:** This file covers only what is NEW for v1.1. The validated v1.0 base stack
+> (Rust 1.86, ratatui 0.30, crossterm 0.28, notify 8.2, clap 4.6, serde_json) is
+> already in `Cargo.toml` and does not need re-researching.
 
 ---
 
 ## Recommended Stack
 
-### Core Technologies
+### New Dependencies
 
 | Technology | Version | Purpose | Why Recommended |
 |------------|---------|---------|-----------------|
-| ratatui | 0.30.0 | TUI rendering framework | The definitive Rust TUI library. Active community, 0.30.0 introduces modular crates (ratatui-core, ratatui-crossterm) for stability. Direct successor to archived tui-rs. Canvas widget supports Braille/HalfBlock/Octant/Sextant marker types for pixel-art-density rendering. |
-| crossterm | 0.29.x | Terminal backend (bundled with ratatui) | Default ratatui backend. Cross-platform (macOS, Linux, Windows). Handles raw mode, ANSI escape sequences, Unicode. Ships as `ratatui-crossterm` in ratatui 0.30. No configuration required — just enable the default feature. |
-| tokio | 1.50.0 | Async runtime | Enables the tick/render/event tripartite loop that animated TUI apps require. Ratatui's official async template is built on tokio. LTS release (1.47.x supported until Sept 2026). Use `tokio::select!` to multiplex timer ticks, render ticks, file events, and keyboard input. |
-| serde + serde_json | 1.0.149 | JSONL deserialization | Industry standard for JSON in Rust. `serde_json::StreamDeserializer` handles newline-delimited JSON without loading the whole file. `#[derive(Deserialize)]` maps Claude Code transcript entries to typed Rust structs with zero boilerplate. |
-| notify + notify-debouncer-full | 8.2.0 / 0.7.0 | Filesystem event watching | Cross-platform file watching. `notify` uses FSEvents on macOS (kqueue fallback), inotify on Linux — the right native backend per platform. `notify-debouncer-full` deduplicates rapid write events and stitches rename events, which matters for JSONL append patterns. Used by alacritty, zed, rust-analyzer, and deno. |
-| pathfinding | 4.15.0 | A* grid pathfinding for agent movement | The canonical Rust pathfinding crate. Provides `astar()`, `bfs()`, and `dijkstra()` with a clean callback-based API — no graph construction required. MSRV 1.77.2. BFS is sufficient for grid pathfinding in an office layout; fall back to A* if obstacles justify heuristics. |
+| pathfinding | 4.15.0 | A* grid pathfinding for agent walking | The canonical Rust pathfinding crate. `astar()` takes a start node, successors closure, Manhattan heuristic closure, and success predicate — returns `Option<(Vec<N>, C)>`. MSRV 1.77.2, well within project's 1.86 minimum. Includes a `Grid` struct that manages rectangular grids with automatic edge creation. Zero allocations at definition time — paths computed on demand per state change. |
 
-### Supporting Libraries
+**That is the only new crate.** The other two features (sprite redesign and project filtering) require zero new dependencies — see rationale below.
 
-| Library | Version | Purpose | When to Use |
-|---------|---------|---------|-------------|
-| tachyonfx | 0.25.0 | Cell-level animation effects for ratatui | Use for polish effects: fade-in on agent spawn, color transitions on state change (idle → working → waiting). Operates post-render on terminal cells. Optional — add in Phase 2+ after core rendering works. 50+ composable effects. |
-| clap | 4.5.60 | CLI argument parsing | Use for `--help`, optional `--watch-dir` override, and `--fps` flags. The derive macro pattern keeps boilerplate minimal. Required to meet `cargo install` distribution quality. |
-| tracing | 0.1.44 | Structured application logging | Use `tracing` + `tracing-subscriber` with a file appender (not stdout — stdout is the TUI). Essential for debugging file watch events and pathfinding state without corrupting the TUI display. |
-| color-eyre | 0.6.x | Ergonomic error reporting | Ratatui's async-template uses this. Provides context-rich error chains and terminal cleanup on panic. Use in `main.rs` to ensure raw mode is restored on crash. |
-| serde-jsonlines | 0.5.x | Typed JSONL reader (alternative) | Use if the streaming `serde_json::StreamDeserializer` approach becomes complex. Provides a `JsonLinesReader` that handles line buffering internally. Also has async tokio variant. Optional — `serde_json` alone is sufficient for the tail-file pattern. |
+---
 
-### Development Tools
+### Feature Implementation Map
 
-| Tool | Purpose | Notes |
-|------|---------|-------|
-| cargo-watch | Hot reloading during development | `cargo install cargo-watch`, then `cargo watch -x run`. Essential for iterating on animations and layout. |
-| rust-analyzer | IDE support | Standard Rust LSP. ratatui's type system is complex; rust-analyzer's inline type hints are practically required. |
-| cargo-flamegraph | CPU profiling | Animation loops at 30fps + file watching can spike CPU. Profile before optimizing render logic. |
+| Feature | Dependency Change | Implementation Approach |
+|---------|------------------|------------------------|
+| Redesigned sprites | None — extend existing `sprites.rs` | Expand `5x5 const Sprite` arrays: use `UPPER`/`LOWER`/`FULL` block combinations plus `Color::Rgb` already in use. Add walk-cycle pose variants alongside existing Idle/Working/Waiting. |
+| A* walking animations | Add `pathfinding = "4"` | Compute path on `ToolActivity` state change. Store `Vec<(u16, u16)>` waypoints on `AgentState`. Advance one step per sim tick. Clear path on arrival. |
+| Project directory filtering | None — use `std::env::current_dir()` + `std::path::Path::starts_with()` | Read `$PWD` at startup. Compare against JSONL `cwd` field already parsed by `jsonl::project_name_from_cwd()`. Filter in `scan_claude_projects()`. Add `--project-filter` CLI flag via existing clap. |
+
+---
+
+## Sprite Redesign — No New Dependencies
+
+The v1.0 sprites already use `Color::Rgb(r, g, b)` throughout `sprites.rs`. ratatui 0.30's `Style` supports full 24-bit true color via `Color::Rgb`. The `SpriteCell = (&'static str, Color, Color)` type and `Sprite = [[SpriteCell; 5]; 5]` type are already defined.
+
+To make sprites more detailed and colourful:
+
+1. **Expand the sprite grid.** Changing from `5x5` to `7x7` or `9x9` requires updating the `Sprite` type alias and the `render_sprite()` call-sites in `office.rs`. No new crate.
+
+2. **Add walking poses.** Extend `POSES[6][3]` to `POSES[6][5]` (Idle, Working, Waiting, WalkLeft, WalkRight) or add a separate `WALK_FRAMES[6][4]` array for a 4-frame walk cycle. Same `const Sprite` pattern already in use.
+
+3. **Half-block technique (optional).** ratatui 0.30 supports the `UPPER`/`LOWER` half-block characters already in use in `sprites.rs`. This gives effectively 2x vertical pixel density within the same cell count — no new dependency required.
+
+**Confidence: HIGH** — verified against existing `src/render/sprites.rs` which already uses `Color::Rgb`, `FULL`, `UPPER`, `LOWER` block characters, and ratatui 0.30 docs confirming full 24-bit color support.
+
+---
+
+## A* Pathfinding — `pathfinding = "4"`
+
+### Why pathfinding crate (not custom BFS)
+
+The office grid is small (roughly 60x20 terminal cells). The `pathfinding` crate's `astar()` function uses a closure-based API that fits naturally without graph pre-construction:
+
+```rust
+use pathfinding::prelude::astar;
+
+// (x, y) as u16 — matches ratatui coordinate space
+let path = astar(
+    &start_pos,
+    |&(x, y)| {
+        // Four cardinal directions, skip wall/furniture cells
+        [(x+1,y),(x-1,y),(x,y+1),(x,y-1)]
+            .iter()
+            .filter(|&&p| is_walkable(p, &office_layout))
+            .map(|&p| (p, 1u32))
+            .collect::<Vec<_>>()
+    },
+    |&(x, y)| manhattan(x, y, goal.0, goal.1),
+    |&p| p == goal,
+);
+```
+
+The return type is `Option<(Vec<(u16, u16)>, u32)>`. Store the `Vec` as `walk_path: Vec<(u16, u16)>` on `AgentState`. Advance one step per sim tick.
+
+### Integration with existing tick loop
+
+The existing 10Hz sim tick in `App::tick()` already advances per-agent state. Walking fits cleanly:
+
+```
+on state change → compute astar path → store on agent
+per tick:        → if walk_path non-empty → pop next cell → update agent.pos
+                 → if walk_path empty     → agent arrived → clear path
+```
+
+No new tick rate, no new thread, no async.
+
+### Grid representation
+
+Do NOT use the `pathfinding::Grid` struct. The office layout is hardcoded in `render/office.rs` as const coordinates. Build a simple `HashSet<(u16, u16)>` of obstacle cells once at startup (desks, walls) and pass it to the successors closure. The `Grid` struct is designed for dynamic vertex add/remove — overkill for a static office.
+
+**Confidence: HIGH** — pathfinding 4.15.0 verified on docs.rs; astar function signature verified; MSRV 1.77.2 confirmed compatible with project's 1.86 baseline.
+
+---
+
+## Project Directory Filtering — No New Dependencies
+
+The JSONL `cwd` field is already parsed. The `.claude/projects/` directory encodes project paths as hyphen-separated folder names (e.g. `-home-user-myproject`), but the `cwd` field inside the JSONL file contains the actual absolute path.
+
+The filter implementation:
+
+```rust
+// In AppConfig / CliArgs
+pub project_dir: Option<PathBuf>,  // --project-dir flag via clap
+
+// In scan_claude_projects / handle_fs_event
+fn matches_project_filter(cwd: &str, filter: &Path) -> bool {
+    Path::new(cwd).starts_with(filter)
+        || Path::new(cwd).canonicalize().ok().as_deref() == Some(filter)
+}
+```
+
+`std::path::Path::starts_with()` handles the prefix-match case (filter `/Users/ashley/proj` matches cwd `/Users/ashley/proj/subdir`). Use `std::env::current_dir()` to default the filter to `$PWD` when no explicit `--project-dir` is passed.
+
+This is pure `std` — no glob crate, no regex crate needed. The filtering happens at the same point where `project_name_from_cwd()` is already called.
+
+**Confidence: HIGH** — `std::path::Path::starts_with()` is stable Rust stdlib since 1.0. `std::env::current_dir()` is stable. No version concerns.
 
 ---
 
 ## Installation
 
 ```toml
-# Cargo.toml
-
+# Cargo.toml — only addition needed for v1.1
 [dependencies]
-ratatui = "0.30"
-tokio = { version = "1", features = ["full"] }
-crossterm = "0.29"   # transitively pulled by ratatui; pin if you use crossterm APIs directly
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-notify = "8"
-notify-debouncer-full = "0.7"
+# ... existing deps unchanged ...
 pathfinding = "4"
-clap = { version = "4", features = ["derive"] }
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-color-eyre = "0.6"
-
-# Optional — add after Phase 1
-tachyonfx = "0.25"
 ```
 
 ```bash
-# Verify toolchain
-rustup update stable
-rustc --version   # should be >= 1.85 (notify MSRV)
-
-# Dev tooling
-cargo install cargo-watch
+# Verify pathfinding resolves
+cargo add pathfinding
+cargo build
 ```
 
 ---
 
 ## Alternatives Considered
 
-| Recommended | Alternative | When to Use Alternative |
-|-------------|-------------|-------------------------|
-| ratatui 0.30 | cursive | If you need pre-built dialog/input widgets and don't need animation. cursive is event-loop-based (blocking) which makes animation awkward. Not suitable here. |
-| ratatui 0.30 | tui-rs | Never — tui-rs is archived and unmaintained. ratatui is its direct successor. |
-| ratatui Canvas + custom sprites | ratatui-image | If you need to render actual PNG/JPEG images in terminals (kitty/iTerm2 image protocol). For Unicode block sprites, Canvas is the right choice. |
-| tokio | async-std | tokio is the de facto standard; ratatui's official async-template, notify, and tracing all assume tokio. No reason to use async-std here. |
-| notify (native events) | polling watcher | notify's polling backend is a fallback for environments without OS event support. Not needed on macOS or Linux. Use `RecommendedWatcher` which auto-selects FSEvents/inotify. |
-| pathfinding::astar / bfs | Writing your own BFS | The `pathfinding` crate's interface (successor function as closure) fits grid traversal naturally. No benefit to implementing BFS from scratch. |
-| serde_json StreamDeserializer | json_lines crate | serde_json is already in the dependency tree. StreamDeserializer handles JSONL by iterating over `\n`-terminated JSON values. Only reach for `json_lines` if you need the extra API ergonomics. |
+| Recommended | Alternative | Why Not |
+|-------------|-------------|---------|
+| `pathfinding = "4"` (astar function) | `pathfinding::Grid` struct | Grid is designed for dynamic add/remove of walkable vertices. The office layout is static — a `HashSet` obstacle set + astar closure is simpler and avoids constructing a Grid object per frame. |
+| `pathfinding = "4"` (astar function) | Custom BFS from scratch | The crate is 4 lines in Cargo.toml and zero boilerplate. Rolling a correct BFS with proper visited-set tracking is 50+ lines with edge cases. No benefit. |
+| `pathfinding = "4"` (astar function) | `hierarchical_pathfinding` crate | HPA* is for large maps (hundreds of cells). The office is ~50x15 walkable cells. Hierarchical overhead adds complexity for no performance gain at this scale. |
+| `std::path::Path::starts_with()` | `glob` or `globset` crate | The filter pattern is a directory prefix match, not a shell glob. `starts_with()` is exact and zero-overhead. Glob patterns only needed if users write `~/proj/*` syntax — not required here. |
+| Extending const sprite arrays in-place | `ratatui-image` for PNG sprites | ratatui-image renders actual image files via Sixel/Kitty protocol. Adds a ~200KB dependency and requires image assets. The pixel-art aesthetic works better with Unicode blocks than scaled PNG images in a terminal. |
+| Larger const `Sprite` arrays (7x7) | Canvas widget with HalfBlock marker | Canvas is higher-level and adds coordinate transform overhead. Direct buffer writes (`buf[(x,y)].set_symbol()`) are what v1.0 already uses — stay consistent. |
 
 ---
 
-## What NOT to Use
+## What NOT to Add
 
 | Avoid | Why | Use Instead |
 |-------|-----|-------------|
-| tui-rs | Archived by original author in 2023. No security fixes, no new Rust edition support, accumulates incompatibilities. | ratatui 0.30 |
-| termion backend | Linux/macOS only, no Windows. Ratatui 0.30 ships it as a separate crate but the ecosystem (notify, crossterm events) assumes crossterm. Mixing backends fragments event handling. | crossterm (default ratatui backend) |
-| println! / eprintln! for debug output | Will corrupt the TUI display when the terminal is in raw mode. Output lands inside the rendered buffer. | tracing with file appender |
-| bevy_ratatui (Bevy ECS + ratatui) | Experimental, adds entire game engine dependency for ECS which is unnecessary at this scale. The office has ~10 agents max. | Plain Rust structs + Vec for agents; ECS is overkill |
-| tuirealm / tui-realm framework | Adds an opinionated component framework on top of ratatui. The abstraction cost is not worth it for a single-screen, view-only app. Direct ratatui usage is simpler and easier to animate. | Raw ratatui with a manual Component trait |
-| rayon (data parallelism) | Pathfinding and sprite updates are sequential and fast (microseconds). rayon adds complexity with no benefit for ~10 agents doing A* on a small grid. | Single-threaded game loop with tokio for I/O concurrency |
-
----
-
-## Stack Patterns by Variant
-
-**For the core animation loop:**
-- Use a `tokio::time::interval` at 30fps for render ticks and a separate interval at 10fps for world-state ticks
-- The render loop calls `terminal.draw()`, the tick loop advances agent positions and animation frames
-- Keyboard/stdin events come in via `crossterm::event::EventStream` polled with `tokio::select!`
-
-**For file monitoring:**
-- Use `notify-debouncer-full::new_debouncer` with a 200ms debounce window
-- Send events over a `tokio::sync::mpsc` channel into the main app loop
-- Only re-parse JSONL on `EventKind::Modify(ModifyKind::Data(_))` events — skip create/delete noise on agent discovery scan
-
-**For agent discovery:**
-- Scan `~/.claude/projects/*/` on startup for `.jsonl` files
-- Watch the `~/.claude/projects/` directory with notify for new directories/files
-- Match session IDs in filenames to running agents
-
-**For sprite rendering:**
-- Define 5x5 sprites as `[[&str; 5]; 5]` constant arrays — one per animation frame per state
-- Render into ratatui `Canvas` using the `HalfBlock` marker for 2x vertical resolution (effectively 5x10 effective pixels per sprite)
-- Use `Color::Rgb(r, g, b)` for per-pixel coloring via `canvas.paint()`
+| `rayon` | Pathfinding and sprite updates take microseconds on a 50x15 grid with ≤8 agents. Parallelism adds thread overhead that exceeds the work. | Single-threaded game loop already in place |
+| `tokio` | v1.0 uses a synchronous crossterm event loop (`event::poll` with timeout). Adding tokio for async requires rewriting the entire event loop. | Existing sync loop — pathfinding is computed inline, fits within one tick |
+| `tachyonfx` | Listed in the v1.0 research as optional. Walking animations are driven by waypoint stepping, not cell-level shader effects. Adds complexity without adding to the walking animation feel. | Manual `fade_progress` f32 already used for fade-in/fade-out |
+| `tracing` | Not in current Cargo.toml. Walking animations don't require structured logging to implement correctly. | `eprintln!` gated on `cfg(debug_assertions)` is sufficient for development |
+| `globset` / `glob` / `ignore` | Project filtering is a path prefix comparison — glob matching is unnecessary complexity for this use case. | `std::path::Path::starts_with()` |
 
 ---
 
@@ -128,30 +168,24 @@ cargo install cargo-watch
 
 | Package | Compatible With | Notes |
 |---------|-----------------|-------|
-| ratatui 0.30 | crossterm 0.29 | ratatui 0.30 ships crossterm 0.29 as `ratatui-crossterm`. Pin crossterm to 0.29 if you use crossterm APIs directly to avoid version conflicts. |
-| notify 8.2 | tokio 1.x | notify-debouncer-full uses tokio's `mpsc` channel. Feature-flag: `notify = { version = "8", features = ["macos_fsevent"] }` for explicit FSEvents on macOS. |
-| tokio 1.50 | tracing 0.1.44 | tokio-tracing integration is via `tracing` crate. Enable tokio's `tracing` feature for async task instrumentation: `tokio = { version = "1", features = ["full", "tracing"] }`. |
-| pathfinding 4.15 | Rust stable 1.77.2+ | MSRV is 1.77.2. Compatible with all other crates in this stack (notify requires 1.85, which exceeds pathfinding's MSRV). |
-| tachyonfx 0.25 | ratatui 0.30 | tachyonfx 0.24+ targets ratatui 0.29+. Verify in Cargo.lock that versions resolve without conflict. |
+| pathfinding 4.15.0 | Rust 1.86 (project MSRV) | pathfinding MSRV is 1.77.2 — fully compatible. No feature flags needed. |
+| pathfinding 4.15.0 | ratatui 0.30, crossterm 0.28 | No shared dependencies. Pathfinding is pure algorithmic code, no I/O or async. |
+| ratatui 0.30 | crossterm 0.28 | Confirmed: ratatui 0.30 supports crossterm 0.28 via `crossterm_0_28` feature flag (already the default for this project's pin). |
 
 ---
 
 ## Sources
 
-- https://docs.rs/ratatui/latest/ratatui/ — version 0.30.0 confirmed (HIGH confidence)
-- https://ratatui.rs/highlights/v030/ — 0.30.0 feature set and breaking changes (HIGH confidence)
-- https://docs.rs/notify/latest/notify/ — version 8.2.0 confirmed, FSEvents/inotify backends (HIGH confidence)
-- https://docs.rs/notify-debouncer-full/latest/notify_debouncer_full/ — version 0.7.0 confirmed (HIGH confidence)
 - https://docs.rs/pathfinding/latest/pathfinding/ — version 4.15.0 confirmed, MSRV 1.77.2 (HIGH confidence)
-- https://docs.rs/tokio/latest/tokio/ — version 1.50.0 confirmed, LTS (HIGH confidence)
-- https://docs.rs/serde_json/latest/serde_json/ — version 1.0.149 confirmed (HIGH confidence)
-- https://docs.rs/tachyonfx/latest/tachyonfx/ — version 0.25.0 confirmed (HIGH confidence)
-- https://docs.rs/tracing/latest/tracing/ — version 0.1.44 confirmed (HIGH confidence)
-- WebSearch: clap 4.5.60 from crates.io metadata (MEDIUM confidence — crates.io JS-gated, version from search snippet)
-- https://github.com/ratatui/async-template — component pattern and tokio event loop architecture (HIGH confidence)
-- https://github.com/pablodelucca/pixel-agents — JSONL location `~/.claude/projects/<hash>/<session>.jsonl`, tool_use/tool_result parsing pattern (MEDIUM confidence — implementation reference, may differ from current Claude Code format)
+- https://docs.rs/pathfinding/latest/pathfinding/directed/astar/fn.astar.html — full function signature and example verified (HIGH confidence)
+- https://docs.rs/pathfinding/latest/pathfinding/grid/struct.Grid.html — Grid struct methods verified; decision to use HashSet instead confirmed (HIGH confidence)
+- https://ratatui.rs/highlights/v030/ — ratatui 0.30 crossterm_0_28 feature flag confirmed (HIGH confidence)
+- https://doc.rust-lang.org/std/path/struct.Path.html#method.starts_with — starts_with stable since Rust 1.0 (HIGH confidence)
+- Existing `src/render/sprites.rs` — Color::Rgb already in use throughout; SpriteCell and Sprite types already defined (HIGH confidence, direct code inspection)
+- Existing `src/jsonl.rs` — cwd field already parsed; project_name_from_cwd already exists (HIGH confidence, direct code inspection)
+- https://github.com/ratatui/ratatui/issues/1298 — crossterm version compatibility advisory (MEDIUM confidence)
 
 ---
 
-*Stack research for: Rust TUI ASCII pixel-art agent visualization*
-*Researched: 2026-03-12*
+*Stack research for: v1.1 additions — redesigned sprites, A* walking animations, project directory filtering*
+*Researched: 2026-03-14*
