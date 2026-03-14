@@ -1,1 +1,21 @@
 /target
+
+# Rust backup files (rustfmt)
+*.rs.bk
+
+# macOS metadata
+.DS_Store
+
+# Vim swap files
+*.swp
+*.swo
+
+# Merge originals
+*.orig
+
+# Secrets
+.env
+.env.local
+
+# Log files
+*.log
