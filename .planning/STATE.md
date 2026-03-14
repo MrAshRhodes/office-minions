@@ -5,7 +5,7 @@ milestone_name: Sprite Improvements
 status: ready_for_new_milestone
 stopped_at: v1.1 archived; next action is defining the next milestone
 last_updated: "2026-03-14T20:47:44Z"
-last_activity: "2026-03-14 — v1.1 archived, roadmap collapsed, requirements archived, and release tag prepared"
+last_activity: "2026-03-14 — v1.1 archived, roadmap collapsed, requirements archived, and the local release tag was created"
 progress:
   total_phases: 5
   completed_phases: 5
