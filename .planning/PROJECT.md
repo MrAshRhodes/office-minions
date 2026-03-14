@@ -17,6 +17,15 @@ Users can see at a glance what every running Claude Code agent is doing, represe
 
 Fully functional TUI binary with live JSONL integration, 6 persona sprites with activity-mapped poses, speech bubbles, fade animations, and a clap CLI. Ready for `cargo publish`.
 
+## Current Milestone: v1.1 Sprite Improvements
+
+**Goal:** Transform the office from static desk-bound agents into a lively scene with detailed, colourful sprites that walk between locations, plus filter agents to the current project directory.
+
+**Target features:**
+- Redesigned sprites with more detailed, colourful character art
+- Walking animations with A* pathfinding between office locations on state change
+- Filter agents to only show those relevant to the current project directory
+
 ## Requirements
 
 ### Validated
@@ -76,4 +85,4 @@ Fully functional TUI binary with live JSONL integration, 6 persona sprites with 
 | f32 fade_progress over tick counter | Enables future sub-tick interpolation | Good — smooth fade-in/fade-out |
 
 ---
-*Last updated: 2026-03-14 after v1.0 milestone*
+*Last updated: 2026-03-14 after v1.1 milestone start*

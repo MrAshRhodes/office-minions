@@ -1,11 +1,11 @@
 ---
 gsd_state_version: 1.0
-milestone: null
-milestone_name: null
-status: idle
+milestone: v1.1
+milestone_name: Sprite Improvements
+status: defining_requirements
 stopped_at: null
-last_updated: "2026-03-14T09:45:00.000Z"
-last_activity: 2026-03-14 — Completed quick task 1: tidy up repo for next milestone
+last_updated: "2026-03-14T09:00:00.000Z"
+last_activity: 2026-03-14 — Milestone v1.1 started
 progress:
   total_phases: 0
   completed_phases: 0
@@ -21,13 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-14)
 
 **Core value:** Users can see at a glance what every running Claude Code agent is doing, represented as animated characters in a charming ASCII office
-**Current focus:** Planning next milestone
+**Current focus:** v1.1 Sprite Improvements — defining requirements
 
 ## Current Position
 
-Milestone: v1.0 shipped 2026-03-14
-Status: Between milestones
-Next: `/gsd:new-milestone` to start v1.1
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-03-14 — Milestone v1.1 started
 
 ## Pending Todos
 
