@@ -65,22 +65,16 @@ pub fn spawn_watcher(
     let _ = std::thread::Builder::new()
         .name("fs-watcher-filter".into())
         .spawn(move || {
-            for raw_result in raw_rx {
-                if let Ok(event) = raw_result {
-                    // Accept Any, Create, and Modify events — macOS FSEvents
-                    // may coalesce or use EventKind::Any for appended writes.
-                    // Filtering too narrowly would cause missed updates (Pitfall 1).
-                    let interesting = matches!(
-                        event.kind,
-                        EventKind::Any
-                            | EventKind::Create(_)
-                            | EventKind::Modify(_)
-                    );
-                    if interesting {
-                        for path in event.paths {
-                            if path.extension().and_then(|e| e.to_str()) == Some("jsonl") {
-                                let _ = filtered_tx.send(path);
-                            }
+            for event in raw_rx.into_iter().flatten() {
+                // Accept Any, Create, and Modify events — macOS FSEvents
+                // may coalesce or use EventKind::Any for appended writes.
+                // Filtering too narrowly would cause missed updates (Pitfall 1).
+                let interesting =
+                    matches!(event.kind, EventKind::Any | EventKind::Create(_) | EventKind::Modify(_));
+                if interesting {
+                    for path in event.paths {
+                        if path.extension().and_then(|e| e.to_str()) == Some("jsonl") {
+                            let _ = filtered_tx.send(path);
                         }
                     }
                 }

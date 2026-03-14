@@ -932,11 +932,12 @@ mod tests {
         // MIN_WIDTH = 60, WALL_COLS = 2 on each side => interior = 56 cols
         // CLUSTER_WIDTH = 52 must fit in 56 (with 2 padding on each side in render_furniture)
         const MIN_WIDTH: u16 = 60;
+        let cluster_total = std::hint::black_box(CLUSTER_WIDTH + 2 * WALL_COLS);
         assert!(
-            CLUSTER_WIDTH + 2 * WALL_COLS <= MIN_WIDTH,
+            cluster_total <= MIN_WIDTH,
             "CLUSTER_WIDTH ({CLUSTER_WIDTH}) + 2*WALL_COLS ({}) = {} exceeds MIN_WIDTH ({MIN_WIDTH})",
             2 * WALL_COLS,
-            CLUSTER_WIDTH + 2 * WALL_COLS
+            cluster_total
         );
     }
 }

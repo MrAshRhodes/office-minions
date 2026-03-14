@@ -111,7 +111,7 @@ fn collect_jsonl_files(
             let project_name = cwd
                 .as_ref()
                 .and_then(|p| p.to_str())
-                .map(|s| project_name_from_cwd(s))
+                .map(project_name_from_cwd)
                 .unwrap_or_else(|| "unknown".to_string());
             let is_subagent = is_subagent_path(&path);
             out.push(SessionInfo {
@@ -248,7 +248,7 @@ pub fn read_new_lines(
     }
 
     // Record new position (after all reads)
-    let new_offset = reader.into_inner().seek(SeekFrom::Current(0))?;
+    let new_offset = reader.into_inner().stream_position()?;
     offsets.insert(path.to_path_buf(), new_offset);
 
     Ok(lines)

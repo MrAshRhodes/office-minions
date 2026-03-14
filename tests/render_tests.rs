@@ -308,35 +308,43 @@ fn test_widget_large_area_splash_state_does_not_show_too_small() {
 
 #[test]
 fn test_pose_count() {
-    use office_minions::render::sprites::POSES;
-    assert_eq!(POSES.len(), 6, "Must have exactly 6 persona pose sets");
+    use office_minions::render::sprites::{POSES, TOTAL_PERSONA_COUNT};
+    assert_eq!(
+        POSES.len(),
+        TOTAL_PERSONA_COUNT,
+        "Must have one pose set per persona"
+    );
     assert_eq!(POSES[0].len(), 3, "Each persona must have exactly 3 poses");
 }
 
 #[test]
 fn test_blink_pose_count() {
-    use office_minions::render::sprites::BLINK_POSES;
-    assert_eq!(BLINK_POSES.len(), 6, "Must have exactly 6 persona blink pose sets");
+    use office_minions::render::sprites::{BLINK_POSES, TOTAL_PERSONA_COUNT};
+    assert_eq!(
+        BLINK_POSES.len(),
+        TOTAL_PERSONA_COUNT,
+        "Must have one blink pose set per persona"
+    );
     assert_eq!(BLINK_POSES[0].len(), 3, "Each persona must have exactly 3 blink poses");
 }
 
 #[test]
-fn test_sprite_5x5_coverage() {
-    use office_minions::render::sprites::{render_sprite, POSES};
+fn test_sprite_7x7_coverage() {
+    use office_minions::render::sprites::{render_sprite, POSES, SPRITE_DIM};
     let mut buf = make_buf(10, 10);
     render_sprite(&POSES[0][0], 0, 0, &mut buf);
-    // Count non-space symbols in the 5x5 region
+    // Count non-space symbols in the full 7x7 region
     let mut non_space = 0usize;
-    for y in 0..5u16 {
-        for x in 0..5u16 {
+    for y in 0..SPRITE_DIM as u16 {
+        for x in 0..SPRITE_DIM as u16 {
             if buf[(x, y)].symbol() != " " {
                 non_space += 1;
             }
         }
     }
     assert!(
-        non_space >= 5,
-        "Sprite 0/0 should have at least 5 non-space symbols in 5x5 area, got {non_space}"
+        non_space >= 12,
+        "Sprite 0/0 should have at least 12 non-space symbols in the 7x7 area, got {non_space}"
     );
 }
 
@@ -396,9 +404,9 @@ fn test_status_tint_error() {
 
 #[test]
 fn test_poses_distinct() {
-    use office_minions::render::sprites::{POSES, SPRITE_DIM};
+    use office_minions::render::sprites::{POSES, SPRITE_DIM, TOTAL_PERSONA_COUNT};
     // For each persona, each pose pair must differ in at least 2 cells
-    for persona in 0..6 {
+    for persona in 0..TOTAL_PERSONA_COUNT {
         for pose_a in 0..3 {
             for pose_b in (pose_a + 1)..3 {
                 let mut diff_count = 0usize;
@@ -422,9 +430,11 @@ fn test_poses_distinct() {
 
 #[test]
 fn test_blink_pose_differs() {
-    use office_minions::render::sprites::{BLINK_POSES, EYE_COL_L, EYE_COL_R, EYE_ROW, POSES};
+    use office_minions::render::sprites::{
+        BLINK_POSES, EYE_COL_L, EYE_COL_R, EYE_ROW, POSES, TOTAL_PERSONA_COUNT,
+    };
     // Blink poses should differ from base poses in eye cells at EYE_ROW, EYE_COL_L and EYE_COL_R (7x7 layout)
-    for persona in 0..6 {
+    for persona in 0..TOTAL_PERSONA_COUNT {
         for pose in 0..3 {
             let base_eye_l = POSES[persona][pose][EYE_ROW][EYE_COL_L];
             let blink_eye_l = BLINK_POSES[persona][pose][EYE_ROW][EYE_COL_L];
@@ -442,7 +452,7 @@ fn test_blink_pose_differs() {
 
 #[test]
 fn test_pose_sprite_helper() {
-    use office_minions::render::sprites::{pose_sprite, BLINK_POSES, POSES};
+    use office_minions::render::sprites::{pose_sprite, BLINK_POSES, POSES, TOTAL_PERSONA_COUNT};
     // Non-blinking returns same content as POSES
     let sprite = pose_sprite(0, 0, false);
     assert_eq!(sprite, &POSES[0][0], "Non-blinking pose_sprite should return POSES[0][0]");
@@ -450,17 +460,21 @@ fn test_pose_sprite_helper() {
     let blink_sprite = pose_sprite(0, 0, true);
     assert_eq!(blink_sprite, &BLINK_POSES[0][0], "Blinking pose_sprite should return BLINK_POSES[0][0]");
     // Out-of-bounds clamping
-    let clamped = pose_sprite(10, 10, false);
-    assert_eq!(clamped, &POSES[5][2], "Out-of-bounds pose_sprite should clamp to max indices");
+    let clamped = pose_sprite(999, 10, false);
+    assert_eq!(
+        clamped,
+        &POSES[TOTAL_PERSONA_COUNT - 1][2],
+        "Out-of-bounds pose_sprite should clamp to the last persona and pose"
+    );
 }
 
 #[test]
 fn test_personas_visually_distinct() {
-    use office_minions::render::sprites::{POSES, SPRITE_DIM};
+    use office_minions::render::sprites::{POSES, SPRITE_DIM, TOTAL_PERSONA_COUNT};
 
     // For each pair of personas (using idle pose 0), count cells that differ
-    for i in 0..6 {
-        for j in (i + 1)..6 {
+    for i in 0..TOTAL_PERSONA_COUNT {
+        for j in (i + 1)..TOTAL_PERSONA_COUNT {
             let mut diff_count = 0usize;
             for row in 0..SPRITE_DIM {
                 for col in 0..SPRITE_DIM {
@@ -486,6 +500,42 @@ fn test_personas_visually_distinct() {
 // Helper: create an AgentState for tests
 fn make_agent(name: &str, status: AgentStatus) -> AgentState {
     AgentState::new(name.to_string(), status)
+}
+
+#[test]
+fn test_full_office_render_7x7_multiple_agents() {
+    let mut agents = vec![
+        make_agent("alpha-one", AgentStatus::Working),
+        make_agent("bravo-two", AgentStatus::Idle),
+        make_agent("charlie-three", AgentStatus::Waiting),
+    ];
+    agents[0].persona = 0;
+    agents[1].persona = 15;
+    agents[2].persona = 30;
+
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents, None);
+
+    let sprite_x_positions = [14u16, 27u16, 40u16];
+    for sprite_x in sprite_x_positions {
+        let mut non_space = 0usize;
+        for y in 0..7u16 {
+            for x in sprite_x..(sprite_x + 7) {
+                if buf[(x, y)].symbol() != " " {
+                    non_space += 1;
+                }
+            }
+        }
+        assert!(
+            non_space >= 12,
+            "Expected a visible 7x7 sprite near x={sprite_x}, found {non_space} non-space cells"
+        );
+    }
+
+    let text = buf_text(&buf);
+    assert!(text.contains("alpha-on"));
+    assert!(text.contains("bravo-tw"));
+    assert!(text.contains("charlie-"));
 }
 
 #[test]
