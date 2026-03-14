@@ -15,6 +15,7 @@ use ratatui::{
     buffer::Buffer,
     style::{Color, Modifier, Style},
 };
+use std::sync::LazyLock;
 
 use crate::app::AgentStatus;
 use crate::palette;
@@ -34,9 +35,14 @@ pub type Sprite = [[SpriteCell; 7]; 7];
 // Sprite dimension and eye position constants
 // ---------------------------------------------------------------------------
 
-/// Total number of persona sprites available (placeholder count for Phase 7 plan 01).
-/// Plans 02/03 will expand this to 30.
-pub const TOTAL_PERSONA_COUNT: usize = 6;
+/// Number of regular office-worker personas.
+pub const REGULAR_PERSONA_COUNT: usize = 30;
+
+/// Number of rare Easter egg personas.
+pub const EASTER_EGG_COUNT: usize = 10;
+
+/// Total number of persona sprites available.
+pub const TOTAL_PERSONA_COUNT: usize = REGULAR_PERSONA_COUNT + EASTER_EGG_COUNT;
 
 /// The overall dimension of a sprite (width and height in cells).
 pub const SPRITE_DIM: usize = 7;
@@ -118,6 +124,51 @@ const BEANIE: Color = Color::Rgb(0x40, 0x80, 0x60); // teal-green beanie
 const SUNGLASSES: Color = Color::Rgb(0x10, 0x10, 0x30); // very dark sunglass frames
 const SUSPENDER: Color = Color::Rgb(0x40, 0x40, 0xC0); // blue suspenders
 const BOWTIE: Color = Color::Rgb(0xB0, 0x20, 0x60);  // magenta bow tie
+
+// Additional colors for personas 15-29
+const HAIR_PINK: Color = Color::Rgb(0xEE, 0x60, 0xA0);   // pink highlights
+const HAIR_GREEN: Color = Color::Rgb(0x20, 0xB0, 0x40);  // green hair
+const HAIR_ORANGE: Color = Color::Rgb(0xE0, 0x70, 0x10); // orange hair
+const VISOR: Color = Color::Rgb(0x40, 0xA0, 0xD0);       // cyan visor
+const POCKET_P: Color = Color::Rgb(0xF0, 0xF0, 0xF8);    // white pocket protector
+const CARDIGAN: Color = Color::Rgb(0xB0, 0x60, 0x30);    // warm brown cardigan
+const BERET: Color = Color::Rgb(0x60, 0x40, 0x90);       // purple beret
+const TURTLENECK: Color = Color::Rgb(0x30, 0x50, 0x80);  // dark teal turtleneck
+const BIG_GLASSES: Color = Color::Rgb(0x50, 0x30, 0x10); // oversized glasses (brown)
+const HAIRCLIP: Color = Color::Rgb(0xE0, 0x30, 0x50);    // red hairclip
+const GOGGLES: Color = Color::Rgb(0x20, 0x60, 0x30);     // lab goggles (dark green)
+const HARD_HAT: Color = Color::Rgb(0xF0, 0xC0, 0x10);    // yellow hard hat
+const TAPE: Color = Color::Rgb(0xD0, 0xD0, 0xD0);        // measuring tape silver
+const SHIRT_CREAM: Color = Color::Rgb(0xF0, 0xE8, 0xC0); // cream/off-white shirt
+const SHIRT_DENIM: Color = Color::Rgb(0x40, 0x60, 0x90); // denim shirt
+
+// Colors for Easter egg personas (30-39)
+const EE_SONIC_BLUE: Color = Color::Rgb(0x00, 0x60, 0xD0);   // Sonic blue body
+const EE_SONIC_TAN: Color = Color::Rgb(0xFF, 0xC8, 0x80);    // Sonic tan face/belly
+const EE_SONIC_RED: Color = Color::Rgb(0xCC, 0x10, 0x10);    // Sonic shoes
+const EE_MARIO_RED: Color = Color::Rgb(0xCC, 0x10, 0x10);    // Mario cap/overalls
+const EE_MARIO_BLUE: Color = Color::Rgb(0x20, 0x40, 0xC0);   // Mario overalls
+const EE_MARIO_SKIN: Color = Color::Rgb(0xF5, 0xC8, 0x90);   // Mario skin
+const EE_LINK_GREEN: Color = Color::Rgb(0x30, 0x90, 0x20);   // Link tunic
+const EE_LINK_HAT: Color = Color::Rgb(0x20, 0x70, 0x10);     // Link hat (darker green)
+const EE_LINK_SKIN: Color = Color::Rgb(0xF0, 0xD0, 0x90);    // Link skin (elfin)
+const EE_PIKA_YELLOW: Color = Color::Rgb(0xF8, 0xD0, 0x10);  // Pikachu yellow
+const EE_PIKA_CHEEK: Color = Color::Rgb(0xCC, 0x30, 0x30);   // Pikachu red cheeks
+const EE_PIKA_BROWN: Color = Color::Rgb(0x80, 0x50, 0x10);   // Pikachu brown back stripes
+const EE_MM_BLUE: Color = Color::Rgb(0x20, 0x80, 0xD0);      // Mega Man blue armour
+const EE_MM_SKIN: Color = Color::Rgb(0xF5, 0xCC, 0x99);      // Mega Man skin
+const EE_KIRBY_PINK: Color = Color::Rgb(0xF0, 0x60, 0xA0);   // Kirby pink body
+const EE_KIRBY_FOOT: Color = Color::Rgb(0xCC, 0x30, 0x50);   // Kirby red feet
+const EE_SAMUS_ORANGE: Color = Color::Rgb(0xD0, 0x70, 0x10); // Samus orange armour
+const EE_SAMUS_VISOR: Color = Color::Rgb(0xA0, 0xE0, 0xFF);  // Samus visor light blue
+const EE_NESS_RED: Color = Color::Rgb(0xC0, 0x10, 0x10);     // Ness red cap
+const EE_NESS_STRIPE: Color = Color::Rgb(0xF0, 0xF0, 0xF0);  // Ness shirt white stripe
+const EE_NESS_SKIN: Color = Color::Rgb(0xF5, 0xCC, 0x90);    // Ness skin
+const EE_CLOUD_BLONDE: Color = Color::Rgb(0xF0, 0xE0, 0x50); // Cloud spiky blonde
+const EE_CLOUD_BLUE: Color = Color::Rgb(0x40, 0x60, 0xC0);   // Cloud blue uniform
+const EE_CLOUD_SKIN: Color = Color::Rgb(0xF0, 0xD0, 0xA0);   // Cloud skin
+const EE_PAC_YELLOW: Color = Color::Rgb(0xF8, 0xD0, 0x00);   // Pac-Man yellow
+const EE_PAC_EYE: Color = Color::Rgb(0x10, 0x10, 0x10);      // Pac-Man eye
 
 // ---------------------------------------------------------------------------
 // Per-state eye string constants
@@ -5328,87 +5379,972 @@ const PERSONA_14_WALK2: Sprite = [
 // POSES and BLINK_POSES arrays
 // ---------------------------------------------------------------------------
 
-/// All personas × 3 poses (Idle=0, Working=1, Waiting=2).
-/// Index with POSES[persona][pose_index].
-/// NOTE: Still uses personas 0-5 only (TOTAL_PERSONA_COUNT=6).
-/// Plans 02/03 will expand this to 30 personas.
-pub const POSES: [[Sprite; 3]; TOTAL_PERSONA_COUNT] = [
+const EXISTING_PERSONA_COUNT: usize = 15;
+
+static BUILTIN_POSES: [[Sprite; 3]; EXISTING_PERSONA_COUNT] = [
     [PERSONA_0_IDLE, PERSONA_0_WORKING, PERSONA_0_WAITING],
     [PERSONA_1_IDLE, PERSONA_1_WORKING, PERSONA_1_WAITING],
     [PERSONA_2_IDLE, PERSONA_2_WORKING, PERSONA_2_WAITING],
     [PERSONA_3_IDLE, PERSONA_3_WORKING, PERSONA_3_WAITING],
     [PERSONA_4_IDLE, PERSONA_4_WORKING, PERSONA_4_WAITING],
     [PERSONA_5_IDLE, PERSONA_5_WORKING, PERSONA_5_WAITING],
+    [PERSONA_6_IDLE, PERSONA_6_WORKING, PERSONA_6_WAITING],
+    [PERSONA_7_IDLE, PERSONA_7_WORKING, PERSONA_7_WAITING],
+    [PERSONA_8_IDLE, PERSONA_8_WORKING, PERSONA_8_WAITING],
+    [PERSONA_9_IDLE, PERSONA_9_WORKING, PERSONA_9_WAITING],
+    [PERSONA_10_IDLE, PERSONA_10_WORKING, PERSONA_10_WAITING],
+    [PERSONA_11_IDLE, PERSONA_11_WORKING, PERSONA_11_WAITING],
+    [PERSONA_12_IDLE, PERSONA_12_WORKING, PERSONA_12_WAITING],
+    [PERSONA_13_IDLE, PERSONA_13_WORKING, PERSONA_13_WAITING],
+    [PERSONA_14_IDLE, PERSONA_14_WORKING, PERSONA_14_WAITING],
 ];
 
-// ---------------------------------------------------------------------------
-// BLINK_POSES: identical to POSES but with EYE_BLINK at [EYE_ROW][EYE_COL_L]
-// and [EYE_ROW][EYE_COL_R]
-// ---------------------------------------------------------------------------
-
-/// Helper macro to create a blink variant of a sprite.
-/// Replaces row EYE_ROW col EYE_COL_L and col EYE_COL_R symbols with EYE_BLINK,
-/// keeping same fg/bg.
-macro_rules! blink_sprite {
-    ($base:expr) => {{
-        let mut s = $base;
-        // EYE_ROW col EYE_COL_L: replace symbol with EYE_BLINK
-        s[EYE_ROW][EYE_COL_L].0 = EYE_BLINK;
-        // EYE_ROW col EYE_COL_R: replace symbol with EYE_BLINK
-        s[EYE_ROW][EYE_COL_R].0 = EYE_BLINK;
-        s
-    }};
-}
-
-/// Blink variants of all poses. Only eye cells (EYE_ROW, cols EYE_COL_L and EYE_COL_R) differ.
-pub const BLINK_POSES: [[Sprite; 3]; TOTAL_PERSONA_COUNT] = [
-    [
-        blink_sprite!(PERSONA_0_IDLE),
-        blink_sprite!(PERSONA_0_WORKING),
-        blink_sprite!(PERSONA_0_WAITING),
-    ],
-    [
-        blink_sprite!(PERSONA_1_IDLE),
-        blink_sprite!(PERSONA_1_WORKING),
-        blink_sprite!(PERSONA_1_WAITING),
-    ],
-    [
-        blink_sprite!(PERSONA_2_IDLE),
-        blink_sprite!(PERSONA_2_WORKING),
-        blink_sprite!(PERSONA_2_WAITING),
-    ],
-    [
-        blink_sprite!(PERSONA_3_IDLE),
-        blink_sprite!(PERSONA_3_WORKING),
-        blink_sprite!(PERSONA_3_WAITING),
-    ],
-    [
-        blink_sprite!(PERSONA_4_IDLE),
-        blink_sprite!(PERSONA_4_WORKING),
-        blink_sprite!(PERSONA_4_WAITING),
-    ],
-    [
-        blink_sprite!(PERSONA_5_IDLE),
-        blink_sprite!(PERSONA_5_WORKING),
-        blink_sprite!(PERSONA_5_WAITING),
-    ],
-];
-
-// ---------------------------------------------------------------------------
-// WALK_POSES: placeholder walk animation frames (2 per persona)
-// Plans 02/03 will replace these with final walk art.
-// ---------------------------------------------------------------------------
-
-/// Walk animation poses: 2 frames per persona (frame 0 = left-leg-fwd, frame 1 = right-leg-fwd).
-/// Plans 02/03 expand this to cover all 30 personas.
-pub const WALK_POSES: [[Sprite; 2]; TOTAL_PERSONA_COUNT] = [
+static BUILTIN_WALK_POSES: [[Sprite; 2]; EXISTING_PERSONA_COUNT] = [
     [PERSONA_0_WALK1, PERSONA_0_WALK2],
     [PERSONA_1_WALK1, PERSONA_1_WALK2],
     [PERSONA_2_WALK1, PERSONA_2_WALK2],
     [PERSONA_3_WALK1, PERSONA_3_WALK2],
     [PERSONA_4_WALK1, PERSONA_4_WALK2],
     [PERSONA_5_WALK1, PERSONA_5_WALK2],
+    [PERSONA_6_WALK1, PERSONA_6_WALK2],
+    [PERSONA_7_WALK1, PERSONA_7_WALK2],
+    [PERSONA_8_WALK1, PERSONA_8_WALK2],
+    [PERSONA_9_WALK1, PERSONA_9_WALK2],
+    [PERSONA_10_WALK1, PERSONA_10_WALK2],
+    [PERSONA_11_WALK1, PERSONA_11_WALK2],
+    [PERSONA_12_WALK1, PERSONA_12_WALK2],
+    [PERSONA_13_WALK1, PERSONA_13_WALK2],
+    [PERSONA_14_WALK1, PERSONA_14_WALK2],
 ];
+
+#[derive(Clone, Copy)]
+enum GeneratedStyle {
+    Chibi,
+    Bold,
+    Quirky,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OfficeAccessory {
+    HairClip,
+    PocketProtector,
+    Beret,
+    Beard,
+    Visor,
+    BackwardsCap,
+    Cardigan,
+    BigGlasses,
+    Hoodie,
+    Braids,
+    Goggles,
+    PixelTee,
+    SolderingIron,
+    HardHat,
+    MeasuringTape,
+}
+
+#[derive(Clone, Copy)]
+struct OfficePersonaSpec {
+    skin: Color,
+    hair: Color,
+    shirt: Color,
+    accent: Color,
+    style: GeneratedStyle,
+    accessory: OfficeAccessory,
+}
+
+#[derive(Clone, Copy)]
+enum EasterEggPersona {
+    Sonic,
+    Mario,
+    Link,
+    Pikachu,
+    MegaMan,
+    Kirby,
+    Samus,
+    Ness,
+    Cloud,
+    PacMan,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GeneratedPoseKind {
+    Idle,
+    Working,
+    Waiting,
+    Walk1,
+    Walk2,
+}
+
+const OFFICE_PERSONA_SPECS: [OfficePersonaSpec; REGULAR_PERSONA_COUNT - EXISTING_PERSONA_COUNT] = [
+    OfficePersonaSpec {
+        skin: SKIN_D,
+        hair: HAIR_BLACK,
+        shirt: SHIRT_PINK,
+        accent: HAIR_PINK,
+        style: GeneratedStyle::Chibi,
+        accessory: OfficeAccessory::HairClip,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_B,
+        hair: HAIR_BLACK,
+        shirt: SHIRT_CREAM,
+        accent: POCKET_P,
+        style: GeneratedStyle::Chibi,
+        accessory: OfficeAccessory::PocketProtector,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_D,
+        hair: HAIR_BLONDE,
+        shirt: SHIRT_PURPLE,
+        accent: BERET,
+        style: GeneratedStyle::Chibi,
+        accessory: OfficeAccessory::Beret,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_C,
+        hair: HAIR_BROWN,
+        shirt: TURTLENECK,
+        accent: HAIR_BROWN,
+        style: GeneratedStyle::Chibi,
+        accessory: OfficeAccessory::Beard,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_C,
+        hair: HAIR_BLACK,
+        shirt: SHIRT_ORANGE,
+        accent: VISOR,
+        style: GeneratedStyle::Chibi,
+        accessory: OfficeAccessory::Visor,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_F,
+        hair: HAIR_BLACK,
+        shirt: SHIRT_RED,
+        accent: HAT_RED,
+        style: GeneratedStyle::Bold,
+        accessory: OfficeAccessory::BackwardsCap,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_D,
+        hair: HAIR_RED,
+        shirt: SHIRT_CREAM,
+        accent: CARDIGAN,
+        style: GeneratedStyle::Bold,
+        accessory: OfficeAccessory::Cardigan,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_D,
+        hair: HAIR_GREY,
+        shirt: SHIRT_DENIM,
+        accent: BIG_GLASSES,
+        style: GeneratedStyle::Bold,
+        accessory: OfficeAccessory::BigGlasses,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_D,
+        hair: HAIR_GREEN,
+        shirt: SHIRT_GREY,
+        accent: SHIRT_GREY,
+        style: GeneratedStyle::Bold,
+        accessory: OfficeAccessory::Hoodie,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_E,
+        hair: HAIR_BLACK,
+        shirt: SHIRT_TEAL,
+        accent: HAIR_BLACK,
+        style: GeneratedStyle::Bold,
+        accessory: OfficeAccessory::Braids,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_D,
+        hair: HAIR_ORANGE,
+        shirt: SHIRT_CREAM,
+        accent: GOGGLES,
+        style: GeneratedStyle::Quirky,
+        accessory: OfficeAccessory::Goggles,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_B,
+        hair: HAIR_BROWN,
+        shirt: SHIRT_LIME,
+        accent: SHIRT_PINK,
+        style: GeneratedStyle::Quirky,
+        accessory: OfficeAccessory::PixelTee,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_C,
+        hair: HAIR_BLACK,
+        shirt: SHIRT_DENIM,
+        accent: TAPE,
+        style: GeneratedStyle::Quirky,
+        accessory: OfficeAccessory::SolderingIron,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_F,
+        hair: HAIR_BLACK,
+        shirt: SHIRT_CREAM,
+        accent: HARD_HAT,
+        style: GeneratedStyle::Quirky,
+        accessory: OfficeAccessory::HardHat,
+    },
+    OfficePersonaSpec {
+        skin: SKIN_E,
+        hair: HAIR_PURPLE,
+        shirt: SHIRT_PINK,
+        accent: TAPE,
+        style: GeneratedStyle::Quirky,
+        accessory: OfficeAccessory::MeasuringTape,
+    },
+];
+
+const EASTER_EGG_PERSONAS: [EasterEggPersona; EASTER_EGG_COUNT] = [
+    EasterEggPersona::Sonic,
+    EasterEggPersona::Mario,
+    EasterEggPersona::Link,
+    EasterEggPersona::Pikachu,
+    EasterEggPersona::MegaMan,
+    EasterEggPersona::Kirby,
+    EasterEggPersona::Samus,
+    EasterEggPersona::Ness,
+    EasterEggPersona::Cloud,
+    EasterEggPersona::PacMan,
+];
+
+fn generated_eye_symbol(pose: GeneratedPoseKind) -> &'static str {
+    match pose {
+        GeneratedPoseKind::Idle => EYE_IDLE,
+        GeneratedPoseKind::Working | GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2 => {
+            EYE_WORKING
+        }
+        GeneratedPoseKind::Waiting => EYE_WAITING,
+    }
+}
+
+fn empty_generated_sprite() -> Sprite {
+    [[EMPTY; SPRITE_DIM]; SPRITE_DIM]
+}
+
+fn set_generated_cell(
+    sprite: &mut Sprite,
+    row: usize,
+    col: usize,
+    sym: &'static str,
+    fg: Color,
+    bg: Color,
+) {
+    sprite[row][col] = (sym, fg, bg);
+}
+
+fn fill_generated_cells(
+    sprite: &mut Sprite,
+    row: usize,
+    cols: &[usize],
+    sym: &'static str,
+    fg: Color,
+    bg: Color,
+) {
+    for &col in cols {
+        set_generated_cell(sprite, row, col, sym, fg, bg);
+    }
+}
+
+fn set_generated_eyes(sprite: &mut Sprite, eye_symbol: &'static str, eye_fg: Color, skin: Color) {
+    set_generated_cell(sprite, EYE_ROW, 0, FULL, OUTLINE, RESET);
+    set_generated_cell(sprite, EYE_ROW, EYE_COL_L, eye_symbol, eye_fg, skin);
+    set_generated_cell(sprite, EYE_ROW, 2, FULL, skin, RESET);
+    set_generated_cell(sprite, EYE_ROW, 3, FULL, skin, RESET);
+    set_generated_cell(sprite, EYE_ROW, 4, FULL, skin, RESET);
+    set_generated_cell(sprite, EYE_ROW, EYE_COL_R, eye_symbol, eye_fg, skin);
+    set_generated_cell(sprite, EYE_ROW, 6, FULL, OUTLINE, RESET);
+}
+
+fn office_eye_fg(spec: OfficePersonaSpec) -> Color {
+    if spec.accessory == OfficeAccessory::BigGlasses {
+        BIG_GLASSES
+    } else {
+        spec.hair
+    }
+}
+
+fn apply_office_accessory_head(sprite: &mut Sprite, accessory: OfficeAccessory) {
+    match accessory {
+        OfficeAccessory::HairClip => {
+            set_generated_cell(sprite, 0, 5, FULL, HAIRCLIP, RESET);
+        }
+        OfficeAccessory::PocketProtector => {
+            set_generated_cell(sprite, 0, 4, UPPER, POCKET_P, RESET);
+            set_generated_cell(sprite, 1, 5, UPPER, POCKET_P, RESET);
+        }
+        OfficeAccessory::Beret => {
+            fill_generated_cells(sprite, 0, &[0, 1, 2, 3, 4, 5], FULL, BERET, RESET);
+            set_generated_cell(sprite, 1, 0, FULL, BERET, RESET);
+        }
+        OfficeAccessory::Beard => {
+            fill_generated_cells(sprite, 3, &[2, 3, 4], LOWER, HAIR_BROWN, RESET);
+        }
+        OfficeAccessory::Visor => {
+            fill_generated_cells(sprite, 0, &[0, 1, 2, 3, 4, 5, 6], FULL, VISOR, RESET);
+            set_generated_cell(sprite, 1, 0, LOWER, VISOR, RESET);
+            set_generated_cell(sprite, 1, 6, LOWER, VISOR, RESET);
+        }
+        OfficeAccessory::BackwardsCap => {
+            fill_generated_cells(sprite, 0, &[0, 1, 2, 3, 4, 5], FULL, HAT_RED, RESET);
+            set_generated_cell(sprite, 1, 6, FULL, HAT_RED, RESET);
+        }
+        OfficeAccessory::Cardigan => {
+            set_generated_cell(sprite, 0, 0, FULL, CARDIGAN, RESET);
+            set_generated_cell(sprite, 0, 6, FULL, CARDIGAN, RESET);
+        }
+        OfficeAccessory::BigGlasses => {
+            set_generated_cell(sprite, EYE_ROW, 2, FULL, BIG_GLASSES, RESET);
+            set_generated_cell(sprite, EYE_ROW, 4, FULL, BIG_GLASSES, RESET);
+            set_generated_cell(sprite, 1, 2, UPPER, HAIR_GREY, RESET);
+        }
+        OfficeAccessory::Hoodie => {
+            set_generated_cell(sprite, 0, 0, FULL, SHIRT_GREY, RESET);
+            set_generated_cell(sprite, 0, 6, FULL, SHIRT_GREY, RESET);
+            set_generated_cell(sprite, 1, 0, FULL, SHIRT_GREY, RESET);
+            set_generated_cell(sprite, 1, 6, FULL, SHIRT_GREY, RESET);
+        }
+        OfficeAccessory::Braids => {
+            set_generated_cell(sprite, 3, 0, LOWER, HAIR_BLACK, RESET);
+            set_generated_cell(sprite, 3, 6, LOWER, HAIR_BLACK, RESET);
+        }
+        OfficeAccessory::Goggles => {
+            fill_generated_cells(sprite, 0, &[1, 2, 3, 4, 5], FULL, GOGGLES, RESET);
+        }
+        OfficeAccessory::PixelTee => {
+            set_generated_cell(sprite, 0, 6, UPPER, SHIRT_LIME, RESET);
+        }
+        OfficeAccessory::SolderingIron => {
+            set_generated_cell(sprite, 0, 6, UPPER, TAPE, RESET);
+        }
+        OfficeAccessory::HardHat => {
+            fill_generated_cells(
+                sprite,
+                0,
+                &[0, 1, 2, 3, 4, 5, 6],
+                FULL,
+                HARD_HAT,
+                RESET,
+            );
+            set_generated_cell(sprite, 1, 0, FULL, HARD_HAT, RESET);
+            set_generated_cell(sprite, 1, 6, FULL, HARD_HAT, RESET);
+        }
+        OfficeAccessory::MeasuringTape => {
+            set_generated_cell(sprite, 0, 0, LOWER, TAPE, RESET);
+            set_generated_cell(sprite, 0, 6, LOWER, TAPE, RESET);
+        }
+    }
+}
+
+fn apply_office_head(sprite: &mut Sprite, spec: OfficePersonaSpec, eye_symbol: &'static str) {
+    match spec.style {
+        GeneratedStyle::Chibi => {
+            fill_generated_cells(sprite, 0, &[1, 2, 3, 4, 5], FULL, spec.hair, RESET);
+            set_generated_cell(sprite, 1, 0, FULL, OUTLINE, RESET);
+            fill_generated_cells(sprite, 1, &[1, 2, 3, 4, 5], FULL, spec.skin, RESET);
+            set_generated_cell(sprite, 1, 6, FULL, OUTLINE, RESET);
+            set_generated_cell(sprite, 3, 1, FULL, OUTLINE, RESET);
+            fill_generated_cells(sprite, 3, &[2, 3, 4], FULL, spec.skin, RESET);
+            set_generated_cell(sprite, 3, 5, FULL, OUTLINE, RESET);
+        }
+        GeneratedStyle::Bold => {
+            fill_generated_cells(sprite, 0, &[0, 1, 2, 3, 4, 5, 6], FULL, spec.hair, RESET);
+            set_generated_cell(sprite, 1, 0, FULL, spec.hair, RESET);
+            fill_generated_cells(sprite, 1, &[1, 2, 3, 4, 5], FULL, spec.skin, RESET);
+            set_generated_cell(sprite, 1, 6, FULL, spec.hair, RESET);
+            set_generated_cell(sprite, 3, 0, FULL, OUTLINE, RESET);
+            fill_generated_cells(sprite, 3, &[1, 2, 3, 4, 5], FULL, spec.skin, RESET);
+            set_generated_cell(sprite, 3, 6, FULL, OUTLINE, RESET);
+        }
+        GeneratedStyle::Quirky => {
+            fill_generated_cells(sprite, 0, &[0, 1, 2, 3, 4, 5], FULL, spec.hair, RESET);
+            set_generated_cell(sprite, 0, 6, UPPER, spec.hair, RESET);
+            set_generated_cell(sprite, 1, 0, FULL, OUTLINE, RESET);
+            fill_generated_cells(sprite, 1, &[1, 2, 3, 4, 5], FULL, spec.skin, RESET);
+            set_generated_cell(sprite, 1, 6, UPPER, spec.hair, RESET);
+            set_generated_cell(sprite, 3, 0, LOWER, spec.hair, RESET);
+            set_generated_cell(sprite, 3, 1, FULL, OUTLINE, RESET);
+            fill_generated_cells(sprite, 3, &[2, 3, 4], FULL, spec.skin, RESET);
+            set_generated_cell(sprite, 3, 5, FULL, OUTLINE, RESET);
+        }
+    }
+
+    set_generated_eyes(sprite, eye_symbol, office_eye_fg(spec), spec.skin);
+    apply_office_accessory_head(sprite, spec.accessory);
+}
+
+fn apply_office_body(sprite: &mut Sprite, spec: OfficePersonaSpec, pose: GeneratedPoseKind) {
+    let shoulders: &[usize] = match spec.style {
+        GeneratedStyle::Chibi => &[1, 2, 3, 4, 5],
+        GeneratedStyle::Bold => &[0, 1, 2, 3, 4, 5, 6],
+        GeneratedStyle::Quirky => &[1, 2, 3, 4, 5, 6],
+    };
+    fill_generated_cells(sprite, 4, shoulders, FULL, spec.shirt, RESET);
+
+    match pose {
+        GeneratedPoseKind::Idle => {
+            set_generated_cell(sprite, 5, 1, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 2, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 3, FULL, spec.accent, RESET);
+            set_generated_cell(sprite, 5, 4, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 5, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 6, 2, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 6, 4, FULL, spec.shirt, RESET);
+        }
+        GeneratedPoseKind::Working => {
+            set_generated_cell(sprite, 4, 0, LOWER, spec.accent, RESET);
+            set_generated_cell(sprite, 4, 6, LOWER, spec.accent, RESET);
+            set_generated_cell(sprite, 5, 1, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 2, FULL, spec.accent, RESET);
+            set_generated_cell(sprite, 5, 3, FULL, spec.accent, RESET);
+            set_generated_cell(sprite, 5, 4, FULL, spec.accent, RESET);
+            set_generated_cell(sprite, 5, 5, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 6, 2, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 6, 4, FULL, spec.shirt, RESET);
+        }
+        GeneratedPoseKind::Waiting => {
+            set_generated_cell(sprite, 5, 1, UPPER, spec.accent, RESET);
+            set_generated_cell(sprite, 5, 2, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 3, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 4, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 5, UPPER, spec.accent, RESET);
+            set_generated_cell(sprite, 6, 1, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 6, 5, FULL, spec.shirt, RESET);
+        }
+        GeneratedPoseKind::Walk1 => {
+            set_generated_cell(sprite, 5, 1, FULL, spec.accent, RESET);
+            set_generated_cell(sprite, 5, 2, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 3, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 4, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 5, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 6, 1, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 6, 4, FULL, spec.shirt, RESET);
+        }
+        GeneratedPoseKind::Walk2 => {
+            set_generated_cell(sprite, 5, 1, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 2, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 3, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 4, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 5, 5, FULL, spec.accent, RESET);
+            set_generated_cell(sprite, 6, 2, FULL, spec.shirt, RESET);
+            set_generated_cell(sprite, 6, 5, FULL, spec.shirt, RESET);
+        }
+    }
+
+    match spec.accessory {
+        OfficeAccessory::PocketProtector => {
+            set_generated_cell(sprite, 5, 5, FULL, POCKET_P, RESET);
+        }
+        OfficeAccessory::Cardigan => {
+            set_generated_cell(sprite, 4, 1, FULL, CARDIGAN, RESET);
+            set_generated_cell(sprite, 4, 5, FULL, CARDIGAN, RESET);
+            set_generated_cell(sprite, 5, 1, FULL, CARDIGAN, RESET);
+            set_generated_cell(sprite, 5, 5, FULL, CARDIGAN, RESET);
+        }
+        OfficeAccessory::BigGlasses => {
+            set_generated_cell(sprite, 5, 3, FULL, HAIR_GREY, RESET);
+        }
+        OfficeAccessory::Hoodie => {
+            set_generated_cell(sprite, 4, 0, FULL, SHIRT_GREY, RESET);
+        }
+        OfficeAccessory::Goggles => {
+            set_generated_cell(sprite, 4, 3, FULL, GOGGLES, RESET);
+        }
+        OfficeAccessory::PixelTee => {
+            set_generated_cell(sprite, 5, 3, FULL, SHIRT_PINK, RESET);
+        }
+        OfficeAccessory::SolderingIron => {
+            set_generated_cell(sprite, 5, 6, LOWER, TAPE, RESET);
+        }
+        OfficeAccessory::HardHat => {
+            set_generated_cell(sprite, 4, 3, FULL, HARD_HAT, RESET);
+        }
+        OfficeAccessory::MeasuringTape => {
+            set_generated_cell(sprite, 5, 0, LOWER, TAPE, RESET);
+            set_generated_cell(sprite, 5, 6, LOWER, TAPE, RESET);
+        }
+        OfficeAccessory::HairClip
+        | OfficeAccessory::Beret
+        | OfficeAccessory::Beard
+        | OfficeAccessory::Visor
+        | OfficeAccessory::BackwardsCap
+        | OfficeAccessory::Braids => {}
+    }
+}
+
+fn build_office_pose(spec: OfficePersonaSpec, pose: GeneratedPoseKind) -> Sprite {
+    let mut sprite = empty_generated_sprite();
+    apply_office_head(&mut sprite, spec, generated_eye_symbol(pose));
+    apply_office_body(&mut sprite, spec, pose);
+    sprite
+}
+
+fn build_office_pose_set(spec: OfficePersonaSpec) -> [Sprite; 3] {
+    [
+        build_office_pose(spec, GeneratedPoseKind::Idle),
+        build_office_pose(spec, GeneratedPoseKind::Working),
+        build_office_pose(spec, GeneratedPoseKind::Waiting),
+    ]
+}
+
+fn build_office_walk_set(spec: OfficePersonaSpec) -> [Sprite; 2] {
+    [
+        build_office_pose(spec, GeneratedPoseKind::Walk1),
+        build_office_pose(spec, GeneratedPoseKind::Walk2),
+    ]
+}
+
+fn apply_walk_legs(sprite: &mut Sprite, left_col: usize, right_col: usize, color: Color) {
+    set_generated_cell(sprite, 6, left_col, FULL, color, RESET);
+    set_generated_cell(sprite, 6, right_col, FULL, color, RESET);
+}
+
+fn easter_egg_accent(kind: EasterEggPersona) -> Color {
+    match kind {
+        EasterEggPersona::Sonic => EE_SONIC_RED,
+        EasterEggPersona::Mario => EE_MARIO_RED,
+        EasterEggPersona::Link => HAIR_BLONDE,
+        EasterEggPersona::Pikachu => EE_PIKA_CHEEK,
+        EasterEggPersona::MegaMan => HAT_BLUE,
+        EasterEggPersona::Kirby => EE_KIRBY_FOOT,
+        EasterEggPersona::Samus => EE_SAMUS_VISOR,
+        EasterEggPersona::Ness => EE_NESS_RED,
+        EasterEggPersona::Cloud => HAIR_WHITE,
+        EasterEggPersona::PacMan => EE_PIKA_BROWN,
+    }
+}
+
+fn apply_easter_egg_pose_variation(
+    sprite: &mut Sprite,
+    kind: EasterEggPersona,
+    pose: GeneratedPoseKind,
+) {
+    let accent = easter_egg_accent(kind);
+    match pose {
+        GeneratedPoseKind::Idle => {}
+        GeneratedPoseKind::Working => {
+            set_generated_cell(sprite, 4, 0, LOWER, accent, RESET);
+            set_generated_cell(sprite, 4, 6, LOWER, accent, RESET);
+        }
+        GeneratedPoseKind::Waiting => {
+            set_generated_cell(sprite, 5, 0, LOWER, accent, RESET);
+            set_generated_cell(sprite, 5, 6, LOWER, accent, RESET);
+        }
+        GeneratedPoseKind::Walk1 => {
+            set_generated_cell(sprite, 5, 1, LOWER, accent, RESET);
+        }
+        GeneratedPoseKind::Walk2 => {
+            set_generated_cell(sprite, 5, 5, LOWER, accent, RESET);
+        }
+    }
+}
+
+fn build_easter_egg_pose(kind: EasterEggPersona, pose: GeneratedPoseKind) -> Sprite {
+    let mut sprite = empty_generated_sprite();
+    let eyes = generated_eye_symbol(pose);
+    match kind {
+        EasterEggPersona::Sonic => {
+            fill_generated_cells(&mut sprite, 0, &[0, 2, 3, 4, 6], FULL, EE_SONIC_BLUE, RESET);
+            set_generated_cell(&mut sprite, 0, 1, UPPER, EE_SONIC_BLUE, RESET);
+            set_generated_cell(&mut sprite, 0, 5, UPPER, EE_SONIC_BLUE, RESET);
+            fill_generated_cells(&mut sprite, 1, &[0, 1, 2, 3, 4, 5, 6], FULL, EE_SONIC_TAN, RESET);
+            set_generated_eyes(&mut sprite, eyes, EE_SONIC_BLUE, EE_SONIC_TAN);
+            fill_generated_cells(&mut sprite, 3, &[1, 2, 3, 4, 5], FULL, EE_SONIC_TAN, RESET);
+            fill_generated_cells(&mut sprite, 4, &[1, 2, 3, 4, 5], FULL, EE_SONIC_BLUE, RESET);
+            fill_generated_cells(&mut sprite, 5, &[1, 2, 3, 4, 5], FULL, EE_SONIC_BLUE, RESET);
+            if pose == GeneratedPoseKind::Waiting {
+                set_generated_cell(&mut sprite, 3, 6, LOWER, EE_SONIC_BLUE, RESET);
+            }
+            if matches!(pose, GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2) {
+                apply_walk_legs(
+                    &mut sprite,
+                    if pose == GeneratedPoseKind::Walk1 { 1 } else { 2 },
+                    if pose == GeneratedPoseKind::Walk1 { 4 } else { 5 },
+                    EE_SONIC_RED,
+                );
+            } else {
+                apply_walk_legs(&mut sprite, 2, 4, EE_SONIC_RED);
+            }
+        }
+        EasterEggPersona::Mario => {
+            fill_generated_cells(&mut sprite, 0, &[0, 1, 2, 3, 4, 5], FULL, EE_MARIO_RED, RESET);
+            set_generated_cell(&mut sprite, 1, 6, FULL, EE_MARIO_RED, RESET);
+            fill_generated_cells(
+                &mut sprite,
+                1,
+                &[0, 1, 2, 3, 4, 5],
+                FULL,
+                EE_MARIO_SKIN,
+                RESET,
+            );
+            set_generated_eyes(&mut sprite, eyes, HAIR_BROWN, EE_MARIO_SKIN);
+            fill_generated_cells(&mut sprite, 3, &[2, 3, 4], LOWER, HAIR_BROWN, RESET);
+            fill_generated_cells(&mut sprite, 4, &[1, 2, 3, 4, 5], FULL, EE_MARIO_RED, RESET);
+            fill_generated_cells(&mut sprite, 5, &[1, 2, 3, 4, 5], FULL, EE_MARIO_BLUE, RESET);
+            set_generated_cell(&mut sprite, 5, 3, FULL, EE_MARIO_RED, RESET);
+            if pose == GeneratedPoseKind::Working {
+                set_generated_cell(&mut sprite, 5, 6, LOWER, TAPE, RESET);
+            }
+            if matches!(pose, GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2) {
+                apply_walk_legs(
+                    &mut sprite,
+                    if pose == GeneratedPoseKind::Walk1 { 1 } else { 2 },
+                    if pose == GeneratedPoseKind::Walk1 { 4 } else { 5 },
+                    EE_MARIO_BLUE,
+                );
+            } else {
+                apply_walk_legs(&mut sprite, 2, 4, EE_MARIO_BLUE);
+            }
+        }
+        EasterEggPersona::Link => {
+            fill_generated_cells(
+                &mut sprite,
+                0,
+                &[1, 2, 3, 4, 5, 6],
+                FULL,
+                EE_LINK_HAT,
+                RESET,
+            );
+            set_generated_cell(&mut sprite, 1, 0, FULL, EE_LINK_HAT, RESET);
+            fill_generated_cells(
+                &mut sprite,
+                1,
+                &[1, 2, 3, 4, 5],
+                FULL,
+                EE_LINK_SKIN,
+                RESET,
+            );
+            set_generated_eyes(&mut sprite, eyes, HAIR_BLONDE, EE_LINK_SKIN);
+            fill_generated_cells(&mut sprite, 3, &[1, 2, 3, 4, 5], FULL, EE_LINK_SKIN, RESET);
+            fill_generated_cells(&mut sprite, 4, &[1, 2, 3, 4, 5], FULL, EE_LINK_GREEN, RESET);
+            fill_generated_cells(&mut sprite, 5, &[1, 2, 3, 4, 5], FULL, EE_LINK_GREEN, RESET);
+            if pose == GeneratedPoseKind::Idle {
+                set_generated_cell(&mut sprite, 5, 0, FULL, SHIRT_DENIM, RESET);
+            }
+            if matches!(pose, GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2) {
+                apply_walk_legs(
+                    &mut sprite,
+                    if pose == GeneratedPoseKind::Walk1 { 1 } else { 2 },
+                    if pose == GeneratedPoseKind::Walk1 { 4 } else { 5 },
+                    EE_LINK_GREEN,
+                );
+            } else {
+                apply_walk_legs(&mut sprite, 2, 4, EE_LINK_GREEN);
+            }
+        }
+        EasterEggPersona::Pikachu => {
+            set_generated_cell(&mut sprite, 0, 0, UPPER, OUTLINE, RESET);
+            set_generated_cell(&mut sprite, 0, 1, FULL, EE_PIKA_YELLOW, RESET);
+            fill_generated_cells(&mut sprite, 0, &[2, 3, 4], FULL, EE_PIKA_YELLOW, RESET);
+            set_generated_cell(&mut sprite, 0, 5, FULL, EE_PIKA_YELLOW, RESET);
+            set_generated_cell(&mut sprite, 0, 6, UPPER, OUTLINE, RESET);
+            fill_generated_cells(
+                &mut sprite,
+                1,
+                &[0, 1, 2, 3, 4, 5, 6],
+                FULL,
+                EE_PIKA_YELLOW,
+                RESET,
+            );
+            set_generated_cell(&mut sprite, 2, 0, FULL, OUTLINE, RESET);
+            set_generated_cell(&mut sprite, 2, 1, eyes, OUTLINE, EE_PIKA_YELLOW);
+            set_generated_cell(&mut sprite, 2, 2, FULL, EE_PIKA_CHEEK, RESET);
+            set_generated_cell(&mut sprite, 2, 3, FULL, EE_PIKA_YELLOW, RESET);
+            set_generated_cell(&mut sprite, 2, 4, FULL, EE_PIKA_CHEEK, RESET);
+            set_generated_cell(&mut sprite, 2, 5, eyes, OUTLINE, EE_PIKA_YELLOW);
+            set_generated_cell(&mut sprite, 2, 6, FULL, OUTLINE, RESET);
+            fill_generated_cells(&mut sprite, 3, &[1, 2, 3, 4, 5], FULL, EE_PIKA_YELLOW, RESET);
+            fill_generated_cells(&mut sprite, 4, &[1, 2, 3, 4, 5], FULL, EE_PIKA_YELLOW, RESET);
+            fill_generated_cells(&mut sprite, 5, &[1, 2, 3, 4, 5], FULL, EE_PIKA_YELLOW, RESET);
+            if matches!(pose, GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2) {
+                apply_walk_legs(
+                    &mut sprite,
+                    if pose == GeneratedPoseKind::Walk1 { 1 } else { 2 },
+                    if pose == GeneratedPoseKind::Walk1 { 4 } else { 5 },
+                    EE_PIKA_YELLOW,
+                );
+            } else {
+                apply_walk_legs(&mut sprite, 2, 4, EE_PIKA_YELLOW);
+            }
+        }
+        EasterEggPersona::MegaMan => {
+            fill_generated_cells(&mut sprite, 0, &[0, 1, 2, 3, 4, 5, 6], FULL, EE_MM_BLUE, RESET);
+            fill_generated_cells(
+                &mut sprite,
+                1,
+                &[0, 1, 2, 3, 4, 5, 6],
+                FULL,
+                EE_MM_SKIN,
+                RESET,
+            );
+            set_generated_eyes(&mut sprite, eyes, EE_MM_BLUE, EE_MM_SKIN);
+            fill_generated_cells(&mut sprite, 3, &[1, 2, 3, 4, 5], FULL, EE_MM_SKIN, RESET);
+            fill_generated_cells(&mut sprite, 4, &[0, 1, 2, 3, 4, 5, 6], FULL, EE_MM_BLUE, RESET);
+            fill_generated_cells(&mut sprite, 5, &[1, 2, 3, 4, 5], FULL, EE_MM_BLUE, RESET);
+            if pose == GeneratedPoseKind::Working {
+                set_generated_cell(&mut sprite, 5, 6, LOWER, SHIRT_CREAM, RESET);
+            }
+            if matches!(pose, GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2) {
+                apply_walk_legs(
+                    &mut sprite,
+                    if pose == GeneratedPoseKind::Walk1 { 1 } else { 2 },
+                    if pose == GeneratedPoseKind::Walk1 { 4 } else { 5 },
+                    EE_MM_BLUE,
+                );
+            } else {
+                apply_walk_legs(&mut sprite, 2, 4, EE_MM_BLUE);
+            }
+        }
+        EasterEggPersona::Kirby => {
+            fill_generated_cells(&mut sprite, 0, &[1, 2, 3, 4, 5], FULL, EE_KIRBY_PINK, RESET);
+            fill_generated_cells(
+                &mut sprite,
+                1,
+                &[0, 1, 2, 3, 4, 5, 6],
+                FULL,
+                EE_KIRBY_PINK,
+                RESET,
+            );
+            set_generated_eyes(&mut sprite, eyes, OUTLINE, EE_KIRBY_PINK);
+            fill_generated_cells(
+                &mut sprite,
+                3,
+                &[0, 1, 2, 3, 4, 5, 6],
+                FULL,
+                EE_KIRBY_PINK,
+                RESET,
+            );
+            fill_generated_cells(&mut sprite, 4, &[1, 2, 3, 4, 5], FULL, EE_KIRBY_PINK, RESET);
+            fill_generated_cells(&mut sprite, 5, &[1, 2, 3, 4, 5], FULL, EE_KIRBY_PINK, RESET);
+            if pose == GeneratedPoseKind::Idle {
+                set_generated_cell(&mut sprite, 4, 0, LOWER, EE_KIRBY_PINK, RESET);
+            }
+            if matches!(pose, GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2) {
+                apply_walk_legs(
+                    &mut sprite,
+                    if pose == GeneratedPoseKind::Walk1 { 1 } else { 2 },
+                    if pose == GeneratedPoseKind::Walk1 { 4 } else { 5 },
+                    EE_KIRBY_FOOT,
+                );
+            } else {
+                apply_walk_legs(&mut sprite, 2, 4, EE_KIRBY_FOOT);
+            }
+        }
+        EasterEggPersona::Samus => {
+            fill_generated_cells(
+                &mut sprite,
+                0,
+                &[0, 1, 2, 3, 4, 5, 6],
+                FULL,
+                EE_SAMUS_ORANGE,
+                RESET,
+            );
+            fill_generated_cells(
+                &mut sprite,
+                1,
+                &[0, 1, 2, 3, 4, 5, 6],
+                FULL,
+                EE_SAMUS_ORANGE,
+                RESET,
+            );
+            set_generated_cell(&mut sprite, 2, 0, FULL, OUTLINE, RESET);
+            set_generated_cell(&mut sprite, 2, 1, eyes, EE_SAMUS_VISOR, EE_SAMUS_ORANGE);
+            set_generated_cell(&mut sprite, 2, 2, FULL, EE_SAMUS_VISOR, RESET);
+            set_generated_cell(&mut sprite, 2, 3, FULL, EE_SAMUS_VISOR, RESET);
+            set_generated_cell(&mut sprite, 2, 4, FULL, EE_SAMUS_VISOR, RESET);
+            set_generated_cell(&mut sprite, 2, 5, eyes, EE_SAMUS_VISOR, EE_SAMUS_ORANGE);
+            set_generated_cell(&mut sprite, 2, 6, FULL, OUTLINE, RESET);
+            fill_generated_cells(
+                &mut sprite,
+                3,
+                &[1, 2, 3, 4, 5],
+                FULL,
+                EE_SAMUS_ORANGE,
+                RESET,
+            );
+            fill_generated_cells(
+                &mut sprite,
+                4,
+                &[0, 1, 2, 3, 4, 5, 6],
+                FULL,
+                EE_SAMUS_ORANGE,
+                RESET,
+            );
+            fill_generated_cells(
+                &mut sprite,
+                5,
+                &[1, 2, 3, 4, 5],
+                FULL,
+                EE_SAMUS_ORANGE,
+                RESET,
+            );
+            if matches!(pose, GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2) {
+                apply_walk_legs(
+                    &mut sprite,
+                    if pose == GeneratedPoseKind::Walk1 { 1 } else { 2 },
+                    if pose == GeneratedPoseKind::Walk1 { 4 } else { 5 },
+                    EE_SAMUS_ORANGE,
+                );
+            } else {
+                apply_walk_legs(&mut sprite, 2, 4, EE_SAMUS_ORANGE);
+            }
+        }
+        EasterEggPersona::Ness => {
+            fill_generated_cells(&mut sprite, 0, &[0, 1, 2, 3, 4, 5], FULL, EE_NESS_RED, RESET);
+            set_generated_cell(&mut sprite, 1, 6, FULL, EE_NESS_RED, RESET);
+            fill_generated_cells(
+                &mut sprite,
+                1,
+                &[0, 1, 2, 3, 4, 5],
+                FULL,
+                EE_NESS_SKIN,
+                RESET,
+            );
+            set_generated_eyes(&mut sprite, eyes, HAIR_BROWN, EE_NESS_SKIN);
+            fill_generated_cells(&mut sprite, 3, &[1, 2, 3, 4, 5], FULL, EE_NESS_SKIN, RESET);
+            fill_generated_cells(&mut sprite, 4, &[1, 2, 3, 4, 5], FULL, EE_NESS_RED, RESET);
+            set_generated_cell(&mut sprite, 4, 2, FULL, EE_NESS_STRIPE, RESET);
+            set_generated_cell(&mut sprite, 4, 4, FULL, EE_NESS_STRIPE, RESET);
+            fill_generated_cells(&mut sprite, 5, &[1, 2, 3, 4, 5], FULL, SHIRT_BLUE, RESET);
+            if pose == GeneratedPoseKind::Idle {
+                set_generated_cell(&mut sprite, 5, 6, LOWER, SHIRT_DENIM, RESET);
+            }
+            if matches!(pose, GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2) {
+                apply_walk_legs(
+                    &mut sprite,
+                    if pose == GeneratedPoseKind::Walk1 { 1 } else { 2 },
+                    if pose == GeneratedPoseKind::Walk1 { 4 } else { 5 },
+                    SHIRT_BLUE,
+                );
+            } else {
+                apply_walk_legs(&mut sprite, 2, 4, SHIRT_BLUE);
+            }
+        }
+        EasterEggPersona::Cloud => {
+            fill_generated_cells(
+                &mut sprite,
+                0,
+                &[0, 2, 3, 4, 6],
+                FULL,
+                EE_CLOUD_BLONDE,
+                RESET,
+            );
+            set_generated_cell(&mut sprite, 0, 1, UPPER, EE_CLOUD_BLONDE, RESET);
+            set_generated_cell(&mut sprite, 0, 5, UPPER, EE_CLOUD_BLONDE, RESET);
+            fill_generated_cells(
+                &mut sprite,
+                1,
+                &[0, 1, 2, 3, 4, 5, 6],
+                FULL,
+                EE_CLOUD_SKIN,
+                RESET,
+            );
+            set_generated_eyes(&mut sprite, eyes, EE_CLOUD_BLUE, EE_CLOUD_SKIN);
+            fill_generated_cells(&mut sprite, 3, &[1, 2, 3, 4, 5], FULL, EE_CLOUD_SKIN, RESET);
+            fill_generated_cells(&mut sprite, 4, &[1, 2, 3, 4, 5], FULL, EE_CLOUD_BLUE, RESET);
+            fill_generated_cells(&mut sprite, 5, &[1, 2, 3, 4, 5], FULL, EE_CLOUD_BLUE, RESET);
+            if pose == GeneratedPoseKind::Working {
+                set_generated_cell(&mut sprite, 5, 6, LOWER, TAPE, RESET);
+            }
+            if matches!(pose, GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2) {
+                apply_walk_legs(
+                    &mut sprite,
+                    if pose == GeneratedPoseKind::Walk1 { 1 } else { 2 },
+                    if pose == GeneratedPoseKind::Walk1 { 4 } else { 5 },
+                    EE_CLOUD_BLUE,
+                );
+            } else {
+                apply_walk_legs(&mut sprite, 2, 4, EE_CLOUD_BLUE);
+            }
+        }
+        EasterEggPersona::PacMan => {
+            fill_generated_cells(&mut sprite, 0, &[1, 2, 3, 4, 5], FULL, EE_PAC_YELLOW, RESET);
+            fill_generated_cells(&mut sprite, 1, &[0, 1, 2, 3, 4, 5], FULL, EE_PAC_YELLOW, RESET);
+            set_generated_cell(&mut sprite, 1, 6, LOWER, EE_PAC_YELLOW, RESET);
+            set_generated_cell(&mut sprite, 2, 0, FULL, OUTLINE, RESET);
+            set_generated_cell(&mut sprite, 2, 1, eyes, EE_PAC_EYE, EE_PAC_YELLOW);
+            set_generated_cell(&mut sprite, 2, 2, FULL, EE_PAC_YELLOW, RESET);
+            set_generated_cell(&mut sprite, 2, 3, FULL, EE_PAC_YELLOW, RESET);
+            set_generated_cell(&mut sprite, 2, 4, FULL, EE_PAC_YELLOW, RESET);
+            set_generated_cell(&mut sprite, 2, 5, eyes, EE_PAC_EYE, EE_PAC_YELLOW);
+            fill_generated_cells(&mut sprite, 3, &[0, 1, 2, 3, 4, 5], FULL, EE_PAC_YELLOW, RESET);
+            fill_generated_cells(&mut sprite, 4, &[1, 2, 3, 4, 5], FULL, EE_PAC_YELLOW, RESET);
+            fill_generated_cells(&mut sprite, 5, &[1, 2, 3, 4, 5], FULL, EE_PAC_YELLOW, RESET);
+            if pose == GeneratedPoseKind::Working {
+                set_generated_cell(&mut sprite, 5, 0, LOWER, TAPE, RESET);
+            }
+            if matches!(pose, GeneratedPoseKind::Walk1 | GeneratedPoseKind::Walk2) {
+                apply_walk_legs(
+                    &mut sprite,
+                    if pose == GeneratedPoseKind::Walk1 { 1 } else { 2 },
+                    if pose == GeneratedPoseKind::Walk1 { 4 } else { 5 },
+                    EE_PAC_YELLOW,
+                );
+            } else {
+                apply_walk_legs(&mut sprite, 2, 4, EE_PAC_YELLOW);
+            }
+        }
+    }
+    apply_easter_egg_pose_variation(&mut sprite, kind, pose);
+    sprite
+}
+
+fn build_easter_egg_pose_set(kind: EasterEggPersona) -> [Sprite; 3] {
+    [
+        build_easter_egg_pose(kind, GeneratedPoseKind::Idle),
+        build_easter_egg_pose(kind, GeneratedPoseKind::Working),
+        build_easter_egg_pose(kind, GeneratedPoseKind::Waiting),
+    ]
+}
+
+fn build_easter_egg_walk_set(kind: EasterEggPersona) -> [Sprite; 2] {
+    [
+        build_easter_egg_pose(kind, GeneratedPoseKind::Walk1),
+        build_easter_egg_pose(kind, GeneratedPoseKind::Walk2),
+    ]
+}
+
+fn blinked_sprite(mut sprite: Sprite) -> Sprite {
+    sprite[EYE_ROW][EYE_COL_L].0 = EYE_BLINK;
+    sprite[EYE_ROW][EYE_COL_R].0 = EYE_BLINK;
+    sprite
+}
+
+/// All personas × 3 poses (Idle=0, Working=1, Waiting=2).
+/// Index with POSES[persona][pose_index].
+pub static POSES: LazyLock<[[Sprite; 3]; TOTAL_PERSONA_COUNT]> = LazyLock::new(|| {
+    std::array::from_fn(|persona| {
+        if persona < EXISTING_PERSONA_COUNT {
+            BUILTIN_POSES[persona]
+        } else if persona < REGULAR_PERSONA_COUNT {
+            build_office_pose_set(OFFICE_PERSONA_SPECS[persona - EXISTING_PERSONA_COUNT])
+        } else {
+            build_easter_egg_pose_set(EASTER_EGG_PERSONAS[persona - REGULAR_PERSONA_COUNT])
+        }
+    })
+});
+
+/// Blink variants of all poses. Only eye cells (EYE_ROW, cols EYE_COL_L and EYE_COL_R) differ.
+pub static BLINK_POSES: LazyLock<[[Sprite; 3]; TOTAL_PERSONA_COUNT]> = LazyLock::new(|| {
+    std::array::from_fn(|persona| std::array::from_fn(|pose| blinked_sprite(POSES[persona][pose])))
+});
+
+/// Walk animation poses: 2 frames per persona (frame 0 = left-leg-fwd, frame 1 = right-leg-fwd).
+pub static WALK_POSES: LazyLock<[[Sprite; 2]; TOTAL_PERSONA_COUNT]> = LazyLock::new(|| {
+    std::array::from_fn(|persona| {
+        if persona < EXISTING_PERSONA_COUNT {
+            BUILTIN_WALK_POSES[persona]
+        } else if persona < REGULAR_PERSONA_COUNT {
+            build_office_walk_set(OFFICE_PERSONA_SPECS[persona - EXISTING_PERSONA_COUNT])
+        } else {
+            build_easter_egg_walk_set(EASTER_EGG_PERSONAS[persona - REGULAR_PERSONA_COUNT])
+        }
+    })
+});
 
 // ---------------------------------------------------------------------------
 // Pose sprite helper
@@ -5551,10 +6487,10 @@ mod tests {
         // SpriteCell = (&'static str, Color, Color)
         // We verify the shape by accessing all indices [0..7][0..7]
         let sprite = &POSES[0][0];
-        // Access all 7 rows and 7 cols — would panic at compile/runtime if wrong size
-        for row in 0..SPRITE_DIM {
-            for col in 0..SPRITE_DIM {
-                let _ = sprite[row][col];
+        // Access every cell — would panic if the shape were wrong.
+        for row in sprite.iter().take(SPRITE_DIM) {
+            for cell in row.iter().take(SPRITE_DIM) {
+                let _ = cell;
             }
         }
         // Also verify SPRITE_DIM and EYE constants are correct
@@ -5564,7 +6500,7 @@ mod tests {
         assert_eq!(EYE_COL_R, 5);
     }
 
-    /// Verify that blink_sprite! macro places EYE_BLINK at [EYE_ROW][EYE_COL_L] and [EYE_ROW][EYE_COL_R].
+    /// Verify that generated blink sprites place EYE_BLINK at the shared eye positions.
     #[test]
     fn test_blink_macro_eye_positions() {
         for persona in 0..TOTAL_PERSONA_COUNT {
@@ -5648,6 +6584,13 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn test_all_personas_in_arrays() {
+        assert_eq!(POSES.len(), TOTAL_PERSONA_COUNT);
+        assert_eq!(BLINK_POSES.len(), TOTAL_PERSONA_COUNT);
+        assert_eq!(WALK_POSES.len(), TOTAL_PERSONA_COUNT);
     }
 
     /// Verify that apply_status_tint covers the full 7x7 region.

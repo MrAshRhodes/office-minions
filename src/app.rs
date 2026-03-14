@@ -7,7 +7,7 @@ use crossterm::event::{self, Event};
 
 use crate::events;
 use crate::jsonl::{self, SessionInfo};
-use crate::render::sprites::TOTAL_PERSONA_COUNT;
+use crate::render::sprites::{EASTER_EGG_COUNT, REGULAR_PERSONA_COUNT};
 use crate::watcher;
 
 // ---------------------------------------------------------------------------
@@ -66,7 +66,7 @@ fn parse_max_agents(s: &str) -> Result<usize, String> {
     let n: usize = s
         .parse()
         .map_err(|_| format!("'{s}' is not a valid integer"))?;
-    if n < 1 || n > 16 {
+    if !(1..=16).contains(&n) {
         Err(format!(
             "{n} is not in range 1..=16 (office has 8 desks per row, max 16 total)"
         ))
@@ -220,7 +220,7 @@ pub struct AgentState {
     pub project_name: String,
     /// Coarse visual status — must stay in sync with activity.to_status()
     pub status: AgentStatus,
-    /// Persona sprite index (0-5), derived deterministically from project_name
+    /// Persona sprite index (0-39), assigned from the shuffled session pools
     pub persona: usize,
     /// Fine-grained tool activity — drives pose selection
     pub activity: ToolActivity,
@@ -451,9 +451,10 @@ impl App {
         };
 
         // Initialise the shuffled persona pool for this session
-        let persona_pool = shuffle_pool(session_seed, TOTAL_PERSONA_COUNT);
+        let persona_pool = shuffle_pool(session_seed, REGULAR_PERSONA_COUNT);
         let mut next_persona_idx: usize = 0;
         let mut rng_state: u64 = session_seed;
+        let easter_egg_seed = session_seed ^ 0xA11C_E55E_ED5E_ED55;
 
         /// Inline helper: draw the next persona index from pool / Easter egg pool.
         /// Mirrors App::next_persona() but operates on raw fields before App is constructed.
@@ -475,7 +476,10 @@ impl App {
             idx
         }
 
-        let mut easter_egg_pool: Vec<usize> = Vec::new();
+        let mut easter_egg_pool: Vec<usize> = shuffle_pool(easter_egg_seed, EASTER_EGG_COUNT)
+            .into_iter()
+            .map(|idx| idx + REGULAR_PERSONA_COUNT)
+            .collect();
 
         let (agents, watcher_guard, fs_rx, file_offsets, name_counts) = if config.debug {
             // Debug mode: create demo agents with staggered mock_tick offsets
@@ -588,9 +592,12 @@ impl App {
             file_offsets: HashMap::new(),
             name_counts: HashMap::new(),
             config: AppConfig::default(),
-            persona_pool: shuffle_pool(42, TOTAL_PERSONA_COUNT),
+            persona_pool: shuffle_pool(42, REGULAR_PERSONA_COUNT),
             next_persona_idx: 0,
-            easter_egg_pool: Vec::new(),
+            easter_egg_pool: shuffle_pool(42 ^ 0xA11C_E55E_ED5E_ED55, EASTER_EGG_COUNT)
+                .into_iter()
+                .map(|idx| idx + REGULAR_PERSONA_COUNT)
+                .collect(),
             rng_state: 42,
         }
     }
@@ -660,7 +667,7 @@ impl App {
             let raw_cwd: Option<PathBuf> = lines
                 .iter()
                 .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
-                .find_map(|v| v["cwd"].as_str().map(|s| PathBuf::from(s)));
+                .find_map(|v| v["cwd"].as_str().map(PathBuf::from));
 
             // Filter guard: reject new agents whose cwd does not match the active filter
             if let FilterMode::Cwd(filter_path) = &self.config.filter_mode {
@@ -677,7 +684,7 @@ impl App {
             let project_name = raw_cwd
                 .as_ref()
                 .and_then(|p| p.to_str())
-                .map(|s| jsonl::project_name_from_cwd(s))
+                .map(jsonl::project_name_from_cwd)
                 .unwrap_or_else(|| "unknown".to_string());
 
             let is_subagent = jsonl::is_subagent_path(&path);
@@ -816,7 +823,6 @@ impl App {
     }
 
     /// Advance simulation state by one tick.
-
     ///
     /// 1. Transitions Splash -> SplashFade after SPLASH_DURATION.
     /// 2. Transitions SplashFade -> Office after SPLASH_FADE_DURATION.
@@ -971,31 +977,36 @@ mod tests {
         assert_ne!(pool_a, pool_b, "Different seeds should produce different shuffle orders");
     }
 
-    /// Verify that the TOTAL_PERSONA_COUNT-sized pool contains all expected indices.
+    /// Verify that the regular-persona pool contains all expected indices.
     #[test]
     fn test_persona_pool_covers_all_personas() {
-        let pool = shuffle_pool(42, TOTAL_PERSONA_COUNT);
-        assert_eq!(pool.len(), TOTAL_PERSONA_COUNT);
+        let pool = shuffle_pool(42, REGULAR_PERSONA_COUNT);
+        assert_eq!(pool.len(), REGULAR_PERSONA_COUNT);
         let mut sorted = pool.clone();
         sorted.sort();
-        let expected: Vec<usize> = (0..TOTAL_PERSONA_COUNT).collect();
-        assert_eq!(sorted, expected, "Persona pool should cover all persona indices");
+        let expected: Vec<usize> = (0..REGULAR_PERSONA_COUNT).collect();
+        assert_eq!(sorted, expected, "Persona pool should cover all regular persona indices");
     }
 
-    /// Verify that easter_egg_pool bounds: easter egg indices (when populated) are >= TOTAL_PERSONA_COUNT.
-    /// Currently the Easter egg pool is empty — this test verifies the invariant holds for future use.
+    /// Verify that the Easter egg pool contains only reserved indices in shuffled order.
     #[test]
     fn test_easter_egg_pool_bounds() {
         let app = App::with_splash_start(std::time::Instant::now());
-        // Easter egg pool starts empty — all pool-drawn personas are < TOTAL_PERSONA_COUNT
         for &idx in &app.persona_pool {
             assert!(
-                idx < TOTAL_PERSONA_COUNT,
-                "Normal persona pool index {idx} should be < TOTAL_PERSONA_COUNT ({TOTAL_PERSONA_COUNT})"
+                idx < REGULAR_PERSONA_COUNT,
+                "Normal persona pool index {idx} should be < REGULAR_PERSONA_COUNT ({REGULAR_PERSONA_COUNT})"
             );
         }
-        // Easter egg pool is empty in plan 01 (populated in plan 03)
-        assert!(app.easter_egg_pool.is_empty(), "Easter egg pool should be empty in plan 01");
+        assert_eq!(app.easter_egg_pool.len(), EASTER_EGG_COUNT);
+        let mut sorted = app.easter_egg_pool.clone();
+        sorted.sort();
+        let expected: Vec<usize> =
+            (REGULAR_PERSONA_COUNT..crate::render::sprites::TOTAL_PERSONA_COUNT).collect();
+        assert_eq!(
+            sorted, expected,
+            "Easter egg pool should contain every reserved Easter egg index exactly once"
+        );
     }
 
     /// Verify that AgentState::new() and from_session() fallback to persona_from_name
