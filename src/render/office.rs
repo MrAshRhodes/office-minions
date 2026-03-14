@@ -104,7 +104,16 @@ fn desk_slots(cluster_y0: u16) -> [DeskSlot; 8] {
 /// furniture (desks, whiteboard, meeting table, plants, decorations),
 /// agent sprites at desk positions with status tinting and labels,
 /// and a retro-styled status bar.
-pub fn render_office(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
+///
+/// When `filter_path` is `Some`, the status bar shows the project basename and
+/// agent count instead of "Office Minions". When agents is empty and filter_path
+/// is Some, renders the empty-state overlay above the normal office background.
+pub fn render_office(
+    area: Rect,
+    buf: &mut Buffer,
+    agents: &[AgentState],
+    filter_path: Option<&std::path::Path>,
+) {
     let x0 = area.left();
     let y0 = area.top();
     let x1 = area.right(); // exclusive
@@ -182,9 +191,18 @@ pub fn render_office(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
     render_agents(area, buf, agents);
 
     // ------------------------------------------------------------------
+    // Empty state overlay (when filtering active and no agents match)
+    // ------------------------------------------------------------------
+    if agents.is_empty() {
+        if let Some(fp) = filter_path {
+            render_filter_empty_state(area, buf, fp);
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Status bar
     // ------------------------------------------------------------------
-    render_status_bar(area, buf, agents);
+    render_status_bar(area, buf, agents, filter_path);
 }
 
 // ---------------------------------------------------------------------------
@@ -705,12 +723,101 @@ fn render_speech_bubble(
 }
 
 // ---------------------------------------------------------------------------
+// abbreviate_home / render_filter_empty_state
+// ---------------------------------------------------------------------------
+
+/// Replace the $HOME prefix in a path with `~` for compact display.
+///
+/// If the path does not start with the home directory (or $HOME is unset),
+/// returns the full path as a string.
+pub fn abbreviate_home(path: &std::path::Path) -> String {
+    if let Ok(home) = std::env::var("HOME") {
+        let home_path = std::path::Path::new(&home);
+        if let Ok(stripped) = path.strip_prefix(home_path) {
+            return format!("~/{}", stripped.display());
+        }
+    }
+    path.display().to_string()
+}
+
+/// Render the empty-state overlay centered in the office interior.
+///
+/// Called when filtering is active (filter_path is Some) and the agent list is empty.
+/// Renders three centered lines:
+///   Line 1: "Filtering: ~/path/to/project" (ACCENT color)
+///   Line 2: "No agents found" (DarkGray)
+///   Line 3: "Tip: use --all to see all projects" (DarkGray, DIM)
+fn render_filter_empty_state(area: Rect, buf: &mut Buffer, filter_path: &std::path::Path) {
+    let abbreviated = abbreviate_home(filter_path);
+    let line1 = format!("Filtering: {abbreviated}");
+    let line2 = "No agents found";
+    let line3 = "Tip: use --all to see all projects";
+
+    // Interior: below back wall, above status bar, inside side walls
+    let interior_y0 = area.top() + WALL_ROWS;
+    let interior_y1 = area.bottom().saturating_sub(STATUS_BAR_ROWS);
+    let interior_x0 = area.left() + WALL_COLS;
+    let interior_x1 = area.right().saturating_sub(WALL_COLS);
+
+    let interior_height = interior_y1.saturating_sub(interior_y0);
+    let interior_width = interior_x1.saturating_sub(interior_x0);
+
+    // Center the 3-line block vertically
+    let center_y = interior_y0 + interior_height / 2;
+    let line1_y = center_y.saturating_sub(1);
+    let line2_y = center_y;
+    let line3_y = center_y.saturating_add(1);
+
+    let render_centered_line = |text: &str, y: u16, style: Style, buf: &mut Buffer| {
+        let text_len = text.chars().count() as u16;
+        let x0 = if text_len < interior_width {
+            interior_x0 + (interior_width - text_len) / 2
+        } else {
+            interior_x0
+        };
+        for (ci, ch) in text.chars().enumerate() {
+            let cx = x0 + ci as u16;
+            if in_bounds(cx, y, area) {
+                buf[(cx, y)].set_symbol(&ch.to_string()).set_style(style);
+            }
+        }
+    };
+
+    render_centered_line(
+        &line1,
+        line1_y,
+        Style::default().fg(palette::ACCENT).add_modifier(Modifier::BOLD),
+        buf,
+    );
+    render_centered_line(
+        line2,
+        line2_y,
+        Style::default().fg(Color::DarkGray),
+        buf,
+    );
+    render_centered_line(
+        line3,
+        line3_y,
+        Style::default().fg(Color::DarkGray).add_modifier(Modifier::DIM),
+        buf,
+    );
+}
+
+// ---------------------------------------------------------------------------
 // render_status_bar
 // ---------------------------------------------------------------------------
 
 /// Render the status bar in the bottom reserved row with agent counts,
 /// status colors, and keyboard hint.
-fn render_status_bar(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
+///
+/// When `filter_path` is `Some`, shows project basename + agent count instead
+/// of "Office Minions". When `filter_path` is `None`, renders v1.0 branding.
+fn render_status_bar(
+    area: Rect,
+    buf: &mut Buffer,
+    agents: &[AgentState],
+    filter_path: Option<&std::path::Path>,
+) {
     let status_y = area.bottom().saturating_sub(STATUS_BAR_ROWS);
     let x0 = area.left();
     let x1 = area.right();
@@ -731,12 +838,26 @@ fn render_status_bar(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
 
     // Build spans
     let mut spans: Vec<Span> = Vec::new();
-    spans.push(Span::styled(
-        " Office Minions ",
-        Style::default()
-            .fg(palette::ACCENT)
-            .add_modifier(Modifier::BOLD),
-    ));
+
+    // Title / branding span: project basename + count when filtering, "Office Minions" otherwise
+    if let Some(fp) = filter_path {
+        let basename = fp.file_name().and_then(|n| n.to_str()).unwrap_or("?");
+        let count = agents.len();
+        let agent_word = if count == 1 { "agent" } else { "agents" };
+        spans.push(Span::styled(
+            format!(" {basename} | {count} {agent_word} "),
+            Style::default()
+                .fg(palette::ACCENT)
+                .add_modifier(Modifier::BOLD),
+        ));
+    } else {
+        spans.push(Span::styled(
+            " Office Minions ",
+            Style::default()
+                .fg(palette::ACCENT)
+                .add_modifier(Modifier::BOLD),
+        ));
+    }
     spans.push(Span::styled("| ", Style::default().fg(Color::DarkGray)));
     spans.push(Span::styled(
         format!("{working} working"),

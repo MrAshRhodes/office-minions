@@ -38,7 +38,7 @@ fn test_bubble_renders_frame() {
     let agents = make_agents_with_bubble_at_slot4("hacking away!", 30);
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents, None);
     let text = buf_text(&buf);
     // Box-drawing chars: ┌ ┐ ─ │ (vertical bar is bubble-specific; whiteboard uses ┌┐└┘─ but not │)
     let has_vertical_bar = text.contains('\u{2502}'); // │
@@ -50,7 +50,7 @@ fn test_bubble_text_above_sprite() {
     let agents = make_agents_with_bubble_at_slot4("hacking away!", 30);
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents, None);
     let text = buf_text(&buf);
     assert!(
         text.contains("hacking away!"),
@@ -65,7 +65,7 @@ fn test_bubble_truncation() {
     let agents = make_agents_with_bubble_at_slot4(long_text, 30);
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents, None);
     let text = buf_text(&buf);
     // Should contain first 16 chars but not the 17th onward
     assert!(
@@ -88,7 +88,7 @@ fn test_bubble_no_wall_corruption() {
     agent.bubble_ticks = 30;
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
 
     // Check rows 0..3 (WALL_ROWS) for vertical bar which only bubbles would write
     let area = *buf.area();
@@ -107,7 +107,7 @@ fn test_bubble_tail_char() {
     let agents = make_agents_with_bubble_at_slot4("testing!", 30);
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents, None);
     let text = buf_text(&buf);
     assert!(
         text.contains('\u{25BC}'),
@@ -122,7 +122,7 @@ fn test_bubble_not_rendered_when_ticks_zero() {
     let agents = make_agents_with_bubble_at_slot4("should not show", 0);
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents, None);
     let text = buf_text(&buf);
     assert!(
         !text.contains("should not show"),
@@ -195,7 +195,7 @@ fn test_too_small_shows_required_dimensions() {
 #[test]
 fn test_office_checkerboard_alternates_colors() {
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[], None);
     // Check the floor area — pick a row well inside the floor (row 3 from top)
     // Adjacent floor cells must have different background colors
     let area = *buf.area();
@@ -215,7 +215,7 @@ fn test_office_floor_uses_palette_colors() {
     use ratatui::style::Color;
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[], None);
     // Gather all unique background colors used in the floor area
     let area = *buf.area();
     let floor_y = area.top() + 3;
@@ -502,7 +502,7 @@ fn test_furniture_renders_desks() {
     use office_minions::palette;
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[], None);
     // Scan the full buffer for any cell with DESK_SURFACE bg color
     let area = *buf.area();
     let mut desk_cells = 0usize;
@@ -524,7 +524,7 @@ fn test_furniture_renders_whiteboard() {
     use office_minions::palette;
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[], None);
     // Scan the back wall rows for WHITEBOARD color (bg or fg)
     let area = *buf.area();
     let mut wb_cells = 0usize;
@@ -547,7 +547,7 @@ fn test_furniture_renders_plant() {
     use office_minions::palette;
 
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[], None);
     // Scan buffer for any cell with PLANT_GREEN fg
     let area = *buf.area();
     let mut plant_cells = 0usize;
@@ -568,7 +568,7 @@ fn test_furniture_renders_plant() {
 fn test_agent_sprite_at_desk() {
     let agent = make_agent("my-project", AgentStatus::Working);
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
     // Scan the entire buffer for non-space symbols (sprite was rendered somewhere)
     let area = *buf.area();
     let mut non_space = 0usize;
@@ -590,7 +590,7 @@ fn test_agent_sprite_at_desk() {
 fn test_agent_label_rendered() {
     let agent = make_agent("my-project", AgentStatus::Working);
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
     // Scan buffer text for label (truncated to 8 chars = "my-proje")
     let text = buf_text(&buf);
     assert!(
@@ -606,7 +606,7 @@ fn test_agent_working_tint() {
 
     let agent = make_agent("test-proj", AgentStatus::Working);
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
     // Find cells with STATUS_WORKING green fg anywhere in the buffer
     let area = *buf.area();
     let mut green_cells = 0usize;
@@ -629,7 +629,7 @@ fn test_agent_idle_tint() {
 
     let agent = make_agent("idle-proj", AgentStatus::Idle);
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
     // Find cells with DIM modifier anywhere in the buffer
     let area = *buf.area();
     let mut dim_cells = 0usize;
@@ -649,7 +649,7 @@ fn test_agent_idle_tint() {
 #[test]
 fn test_status_bar_quit_hint() {
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[], None);
     // Check the last row for "q:quit"
     let area = *buf.area();
     let last_y = area.bottom() - 1;
@@ -670,7 +670,7 @@ fn test_status_bar_working_count() {
         make_agent("proj-b", AgentStatus::Working),
     ];
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents, None);
     // Check the last row for "2 working"
     let area = *buf.area();
     let last_y = area.bottom() - 1;
@@ -691,7 +691,7 @@ fn test_status_bar_overflow() {
         .map(|i| make_agent(&format!("project-{i:02}"), AgentStatus::Working))
         .collect();
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents, None);
     // Check the last row for "+2 more"
     let area = *buf.area();
     let last_y = area.bottom() - 1;
@@ -711,7 +711,7 @@ fn test_floor_not_tinted_under_sprite() {
 
     let agent = make_agent("floor-test", AgentStatus::Idle);
     let mut buf = make_buf(80, 24);
-    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent]);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
     // Floor cells should still be FLOOR_LIGHT or FLOOR_DARK somewhere in the floor area
     let area = *buf.area();
     let mut floor_correct = 0usize;
@@ -726,5 +726,146 @@ fn test_floor_not_tinted_under_sprite() {
     assert!(
         floor_correct >= 10,
         "Floor should have at least 10 cells with correct FLOOR_LIGHT/FLOOR_DARK colors even with agent present, found {floor_correct}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6 Plan 02: Filter empty state overlay and status bar tests
+// ---------------------------------------------------------------------------
+
+/// Helper to get the last row of the buffer as a string (status bar)
+fn status_bar_text(buf: &Buffer) -> String {
+    let area = *buf.area();
+    let last_y = area.bottom() - 1;
+    let mut row_text = String::new();
+    for x in area.left()..area.right() {
+        row_text.push_str(buf[(x, last_y)].symbol());
+    }
+    row_text
+}
+
+#[test]
+fn test_filter_empty_state_overlay_renders_when_no_agents_and_filter_active() {
+    use std::path::Path;
+    let filter_path = Path::new("/Users/x/proj/my-app");
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[], Some(filter_path));
+    let text = buf_text(&buf);
+    assert!(
+        text.contains("Filtering:"),
+        "Empty state overlay should contain 'Filtering:', got text snippet: {:?}",
+        &text[..text.len().min(300)]
+    );
+    assert!(
+        text.contains("my-app"),
+        "Empty state overlay should contain 'my-app' (project basename), got text snippet: {:?}",
+        &text[..text.len().min(300)]
+    );
+    assert!(
+        text.contains("No agents found"),
+        "Empty state overlay should contain 'No agents found', got text snippet: {:?}",
+        &text[..text.len().min(300)]
+    );
+    assert!(
+        text.contains("--all"),
+        "Empty state overlay should contain '--all' hint, got text snippet: {:?}",
+        &text[..text.len().min(300)]
+    );
+}
+
+#[test]
+fn test_filter_empty_state_not_shown_when_filter_is_none() {
+    // filter_path is None (--all mode) — no overlay
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[], None);
+    let text = buf_text(&buf);
+    assert!(
+        !text.contains("No agents found"),
+        "No overlay should render when filter_path is None, but found 'No agents found'"
+    );
+    assert!(
+        !text.contains("Filtering:"),
+        "No overlay should render when filter_path is None, but found 'Filtering:'"
+    );
+}
+
+#[test]
+fn test_filter_empty_state_not_shown_when_agents_present() {
+    use std::path::Path;
+    // Agents are present — overlay should NOT show even if filter is active
+    let filter_path = Path::new("/Users/x/proj/my-app");
+    let agent = make_agent("my-app", AgentStatus::Working);
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], Some(filter_path));
+    let text = buf_text(&buf);
+    assert!(
+        !text.contains("No agents found"),
+        "Overlay should NOT render when agents are present, but found 'No agents found'"
+    );
+}
+
+#[test]
+fn test_status_bar_shows_project_basename_when_filter_active() {
+    use std::path::Path;
+    let filter_path = Path::new("/Users/x/proj/my-app");
+    let agents = vec![
+        make_agent("agent-1", AgentStatus::Working),
+        make_agent("agent-2", AgentStatus::Idle),
+    ];
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents, Some(filter_path));
+    let row = status_bar_text(&buf);
+    assert!(
+        row.contains("my-app"),
+        "Status bar should contain project basename 'my-app' when filter active, got: {row:?}"
+    );
+    // Should show count: "2 agents"
+    assert!(
+        row.contains("2 agent"),
+        "Status bar should contain '2 agent' count when 2 agents and filter active, got: {row:?}"
+    );
+}
+
+#[test]
+fn test_status_bar_shows_office_minions_when_no_filter() {
+    let agents = vec![make_agent("agent-1", AgentStatus::Working)];
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &agents, None);
+    let row = status_bar_text(&buf);
+    assert!(
+        row.contains("Office Minions"),
+        "Status bar should contain 'Office Minions' when no filter, got: {row:?}"
+    );
+}
+
+#[test]
+fn test_abbreviate_home_replaces_home_prefix() {
+    use office_minions::render::office::abbreviate_home;
+    use std::path::Path;
+
+    // Set a known HOME for this test via env (may be already set; we just verify behavior)
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/user".to_string());
+    let path_with_home = format!("{home}/projects/my-app");
+    let result = abbreviate_home(Path::new(&path_with_home));
+    assert!(
+        result.starts_with('~'),
+        "abbreviate_home should replace HOME prefix with ~, got: {result:?}"
+    );
+    assert!(
+        result.contains("projects/my-app"),
+        "abbreviate_home should preserve path suffix, got: {result:?}"
+    );
+}
+
+#[test]
+fn test_abbreviate_home_no_change_when_no_home_prefix() {
+    use office_minions::render::office::abbreviate_home;
+    use std::path::Path;
+
+    let path = Path::new("/tmp/not/under/home");
+    let result = abbreviate_home(path);
+    assert!(
+        result.contains("/tmp/not/under/home"),
+        "abbreviate_home should return full path when no HOME prefix, got: {result:?}"
     );
 }

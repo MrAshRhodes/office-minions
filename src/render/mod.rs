@@ -5,7 +5,7 @@ pub mod too_small;
 
 use ratatui::{buffer::Buffer, layout::Rect, widgets::Widget};
 
-use crate::app::{App, AppState};
+use crate::app::{App, AppState, FilterMode};
 
 /// Minimum terminal width for office rendering
 const MIN_WIDTH: u16 = 60;
@@ -34,7 +34,13 @@ impl Widget for &App {
                     }
                 }
             }
-            AppState::Office => office::render_office(area, buf, &self.agents),
+            AppState::Office => {
+                let filter_path = match &self.config.filter_mode {
+                    FilterMode::Cwd(p) => Some(p.as_path()),
+                    FilterMode::All => None,
+                };
+                office::render_office(area, buf, &self.agents, filter_path)
+            }
         }
     }
 }
