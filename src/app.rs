@@ -277,6 +277,16 @@ pub struct AgentState {
     pub walk: Option<WalkState>,
 }
 
+fn preferred_activity_pad_for_desk(desk_slot: usize) -> usize {
+    let desk = desk_anchor(desk_slot);
+    activity_pads()
+        .iter()
+        .enumerate()
+        .min_by_key(|(idx, pad)| (manhattan_distance(desk, **pad), *idx))
+        .map(|(idx, _)| idx)
+        .unwrap_or(0)
+}
+
 impl AgentState {
     /// Construct an AgentState with all fields initialized from a name and status.
     ///
@@ -309,7 +319,7 @@ impl AgentState {
             flash_ticks: 0,
             desk_slot: 0,
             walk_anchor: desk_anchor(0),
-            preferred_activity_pad: persona % activity_pads().len(),
+            preferred_activity_pad: preferred_activity_pad_for_desk(0),
             walk: None,
         }
     }
@@ -354,7 +364,7 @@ impl AgentState {
             flash_ticks: 0,
             desk_slot: 0,
             walk_anchor: desk_anchor(0),
-            preferred_activity_pad: persona % activity_pads().len(),
+            preferred_activity_pad: preferred_activity_pad_for_desk(0),
             walk: None,
         }
     }
@@ -669,7 +679,7 @@ impl App {
     fn assign_agent_layout(agent: &mut AgentState, desk_slot: usize) {
         agent.desk_slot = desk_slot.min(DESK_SLOT_COUNT.saturating_sub(1));
         agent.walk_anchor = desk_anchor(agent.desk_slot);
-        agent.preferred_activity_pad = agent.persona % activity_pads().len();
+        agent.preferred_activity_pad = preferred_activity_pad_for_desk(agent.desk_slot);
         agent.walk = None;
     }
 
@@ -987,7 +997,6 @@ impl App {
             // Override hash-based persona with pool-drawn persona
             agent.persona = self.next_persona();
             Self::assign_agent_layout(&mut agent, self.allocate_desk_slot());
-            agent.preferred_activity_pad = agent.persona % activity_pads().len();
 
             // Set initial state from the lines just read
             for line in lines.iter().rev() {

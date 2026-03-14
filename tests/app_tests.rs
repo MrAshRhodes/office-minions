@@ -1,6 +1,8 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use office_minions::app::{select_phrase, App, AppConfig, AppState, AgentState, AgentStatus, CliArgs, FilterMode, ToolActivity, WalkState, FRAME_RATE, SIM_TICK, FADE_TICKS, FLASH_TICKS, WALK_TICKS_PER_CELL};
-use office_minions::render::office::{AnchorTarget, OfficeMap, desk_anchor, manhattan_distance};
+use office_minions::render::office::{
+    AnchorTarget, OfficeMap, activity_pads, desk_anchor, manhattan_distance,
+};
 use std::time::Duration;
 
 #[test]
@@ -758,6 +760,33 @@ fn test_app_new_debug_has_agents() {
         !app.agents.is_empty(),
         "App::new with debug=true should produce demo agents, got empty agents vec"
     );
+}
+
+#[test]
+fn test_app_new_debug_prefers_nearest_activity_pad_per_desk() {
+    let config = AppConfig {
+        debug: true,
+        ..AppConfig::default()
+    };
+    let app = App::new(config);
+    let pads = activity_pads();
+
+    for agent in &app.agents {
+        let desk = desk_anchor(agent.desk_slot);
+        let nearest_idx = pads
+            .iter()
+            .enumerate()
+            .min_by_key(|(idx, pad)| (manhattan_distance(desk, **pad), *idx))
+            .map(|(idx, _)| idx)
+            .expect("expected at least one activity pad");
+        assert_eq!(
+            agent.preferred_activity_pad,
+            nearest_idx,
+            "desk slot {} should prefer nearest pad {nearest_idx}, got {}",
+            agent.desk_slot,
+            agent.preferred_activity_pad
+        );
+    }
 }
 
 #[test]

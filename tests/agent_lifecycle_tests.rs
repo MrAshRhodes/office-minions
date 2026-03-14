@@ -18,6 +18,8 @@ use office_minions::app::{
 };
 use office_minions::jsonl::SessionInfo;
 use office_minions::render::office::{AnchorTarget, activity_pads, desk_anchor};
+use office_minions::render::sprites;
+use ratatui::{buffer::Buffer, layout::Rect};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -64,6 +66,36 @@ fn append_jsonl(file: &mut tempfile::NamedTempFile, content: &str) {
     use std::io::Write;
     writeln!(file, "{content}").unwrap();
     file.flush().unwrap();
+}
+
+fn make_buf(w: u16, h: u16) -> Buffer {
+    Buffer::empty(Rect::new(0, 0, w, h))
+}
+
+fn count_sprite_symbol_matches(
+    buf: &Buffer,
+    sprite: &sprites::Sprite,
+    x0: u16,
+    y0: u16,
+) -> usize {
+    let area = *buf.area();
+    let mut matches = 0usize;
+    for (row, cells) in sprite.iter().enumerate() {
+        for (col, (sym, _, _)) in cells.iter().enumerate() {
+            if *sym == " " {
+                continue;
+            }
+            let x = x0 + col as u16;
+            let y = y0 + row as u16;
+            if x >= area.right() || y >= area.bottom() {
+                continue;
+            }
+            if buf[(x, y)].symbol() == *sym {
+                matches += 1;
+            }
+        }
+    }
+    matches
 }
 
 // ---------------------------------------------------------------------------
@@ -424,6 +456,38 @@ fn walking_reroute_after_stability_window() {
     let rerouted = app.agents[0].walk.as_ref().expect("expected rerouted walk");
     assert_eq!(rerouted.target, AnchorTarget::Desk);
     assert_eq!(rerouted.path.first(), Some(&anchor_after_step));
+}
+
+#[test]
+fn fade_out_from_walk_position() {
+    let walk_anchor = activity_pads()[4];
+    let mut agent = AgentState::new("fade-walk".to_string(), AgentStatus::Working);
+    agent.persona = 4;
+    agent.desk_slot = 0;
+    agent.walk_anchor = walk_anchor;
+    agent.activity = ToolActivity::Coding;
+    agent.fade_progress = 0.5;
+    agent.fading_out = true;
+
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
+
+    let sprite = sprites::pose_sprite(4, ToolActivity::Coding.pose_index(), false);
+    let (walk_x, walk_y) =
+        office_minions::render::office::anchor_to_sprite_origin(*buf.area(), walk_anchor);
+    let (desk_x, desk_y) =
+        office_minions::render::office::anchor_to_sprite_origin(*buf.area(), desk_anchor(0));
+    let walk_matches = count_sprite_symbol_matches(&buf, sprite, walk_x, walk_y);
+    let desk_matches = count_sprite_symbol_matches(&buf, sprite, desk_x, desk_y);
+
+    assert!(
+        walk_matches >= 10,
+        "Expected the fading sprite at the last walk anchor, found only {walk_matches} matching cells"
+    );
+    assert!(
+        walk_matches > desk_matches + 4,
+        "Fade-out should stay at the current walk position, not snap back to desk ({walk_matches} vs {desk_matches})"
+    );
 }
 
 // ---------------------------------------------------------------------------

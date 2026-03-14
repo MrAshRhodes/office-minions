@@ -1,4 +1,9 @@
-use office_minions::app::{AgentState, AgentStatus, App, AppState};
+use office_minions::app::{AgentState, AgentStatus, App, AppState, ToolActivity, WalkState};
+use office_minions::render::office::{
+    anchor_to_label_row, anchor_to_sprite_origin, activity_pads, desk_anchor, AnchorTarget,
+    GridPos,
+};
+use office_minions::render::sprites;
 use ratatui::{buffer::Buffer, layout::Rect, widgets::Widget};
 use std::time::Instant;
 
@@ -145,6 +150,55 @@ fn buf_text(buf: &Buffer) -> String {
         }
     }
     out
+}
+
+fn row_text(buf: &Buffer, y: u16) -> String {
+    let area = *buf.area();
+    let mut out = String::new();
+    for x in area.left()..area.right() {
+        out.push_str(buf[(x, y)].symbol());
+    }
+    out
+}
+
+fn find_text(buf: &Buffer, needle: &str) -> Vec<(u16, u16)> {
+    let area = *buf.area();
+    let mut matches = Vec::new();
+    for y in area.top()..area.bottom() {
+        let text = row_text(buf, y);
+        let mut start = 0usize;
+        while let Some(offset) = text[start..].find(needle) {
+            matches.push((start as u16 + offset as u16, y));
+            start += offset + 1;
+        }
+    }
+    matches
+}
+
+fn count_sprite_symbol_matches(
+    buf: &Buffer,
+    sprite: &sprites::Sprite,
+    x0: u16,
+    y0: u16,
+) -> usize {
+    let area = *buf.area();
+    let mut matches = 0usize;
+    for (row, cells) in sprite.iter().enumerate() {
+        for (col, (sym, _, _)) in cells.iter().enumerate() {
+            if *sym == " " {
+                continue;
+            }
+            let x = x0 + col as u16;
+            let y = y0 + row as u16;
+            if x >= area.right() || y >= area.bottom() {
+                continue;
+            }
+            if buf[(x, y)].symbol() == *sym {
+                matches += 1;
+            }
+        }
+    }
+    matches
 }
 
 // ---------------------------------------------------------------------------
@@ -500,6 +554,139 @@ fn test_personas_visually_distinct() {
 // Helper: create an AgentState for tests
 fn make_agent(name: &str, status: AgentStatus) -> AgentState {
     AgentState::new(name.to_string(), status)
+}
+
+#[test]
+fn moving_agent_renders_at_walk_anchor() {
+    let walk_anchor = activity_pads()[5];
+    let mut agent = make_agent("walk-render", AgentStatus::Working);
+    agent.persona = 0;
+    agent.desk_slot = 0;
+    agent.walk_anchor = walk_anchor;
+    agent.activity = ToolActivity::Running;
+    agent.status = AgentStatus::Working;
+    agent.walk = Some(WalkState {
+        target: AnchorTarget::ActivityPad(5),
+        path: vec![desk_anchor(0), walk_anchor],
+        next_idx: 1,
+        ticks_until_step: 2,
+        frame: 1,
+        pending_target: None,
+        pending_ticks: 0,
+    });
+
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
+
+    let sprite = sprites::walk_sprite(0, 1);
+    let (walk_x, walk_y) = anchor_to_sprite_origin(*buf.area(), walk_anchor);
+    let (desk_x, desk_y) = anchor_to_sprite_origin(*buf.area(), desk_anchor(0));
+    let walk_matches = count_sprite_symbol_matches(&buf, sprite, walk_x, walk_y);
+    let desk_matches = count_sprite_symbol_matches(&buf, sprite, desk_x, desk_y);
+
+    assert!(
+        walk_matches >= 10,
+        "Expected the walking sprite at the live anchor, found only {walk_matches} matching cells"
+    );
+    assert!(
+        walk_matches > desk_matches + 4,
+        "Expected more sprite matches at walk anchor ({walk_matches}) than the desk slot ({desk_matches})"
+    );
+}
+
+#[test]
+fn moving_bubble_and_label_follow_anchor() {
+    let walk_anchor = GridPos { x: -11, y: 10 };
+    let mut agent = make_agent("edge-case", AgentStatus::Working);
+    agent.desk_slot = 7;
+    agent.walk_anchor = walk_anchor;
+    agent.activity = ToolActivity::Running;
+    agent.status = AgentStatus::Working;
+    agent.bubble_text = Some("follow-anchor".to_string());
+    agent.bubble_ticks = 10;
+    agent.walk = Some(WalkState {
+        target: AnchorTarget::ActivityPad(0),
+        path: vec![desk_anchor(7), walk_anchor],
+        next_idx: 1,
+        ticks_until_step: 2,
+        frame: 0,
+        pending_target: None,
+        pending_ticks: 0,
+    });
+
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
+
+    let label = "edge-cas";
+    let label_matches = find_text(&buf, label);
+    assert_eq!(label_matches.len(), 1, "Expected one visible moving label");
+    let (label_x, label_y) = label_matches[0];
+    assert_eq!(
+        label_y,
+        anchor_to_label_row(*buf.area(), walk_anchor),
+        "Label should render on the live anchor row"
+    );
+    assert!(
+        label_x >= 2 && label_x + label.len() as u16 <= buf.area().right().saturating_sub(2),
+        "Label should stay inside the office interior, found at x={label_x}"
+    );
+
+    let bubble_matches = find_text(&buf, "follow-anchor");
+    assert_eq!(bubble_matches.len(), 1, "Expected one visible moving speech bubble");
+    let (bubble_x, bubble_y) = bubble_matches[0];
+    let (_, sprite_y) = anchor_to_sprite_origin(*buf.area(), walk_anchor);
+    assert!(
+        bubble_y + 2 < sprite_y || bubble_y > sprite_y + 7,
+        "Bubble text should stay attached above or below the moved sprite, got row {bubble_y} for sprite_y {sprite_y}"
+    );
+    assert!(
+        bubble_x >= 2
+            && bubble_x + "follow-anchor".len() as u16 <= buf.area().right().saturating_sub(2),
+        "Bubble should stay inside the office interior, found at x={bubble_x}"
+    );
+    assert!(
+        bubble_y >= 3 && bubble_y < buf.area().bottom().saturating_sub(1),
+        "Bubble should stay off the wall rows and status bar, found at y={bubble_y}"
+    );
+}
+
+#[test]
+fn walking_uses_walk_sprite_and_no_blink() {
+    let walk_anchor = activity_pads()[2];
+    let mut agent = make_agent("walk-blink", AgentStatus::Working);
+    agent.persona = 3;
+    agent.desk_slot = 1;
+    agent.walk_anchor = walk_anchor;
+    agent.activity = ToolActivity::Running;
+    agent.status = AgentStatus::Working;
+    agent.is_blinking = true;
+    agent.walk = Some(WalkState {
+        target: AnchorTarget::ActivityPad(2),
+        path: vec![desk_anchor(1), walk_anchor],
+        next_idx: 1,
+        ticks_until_step: 2,
+        frame: 1,
+        pending_target: None,
+        pending_ticks: 0,
+    });
+
+    let mut buf = make_buf(80, 24);
+    office_minions::render::office::render_office(*buf.area(), &mut buf, &[agent], None);
+
+    let (sprite_x, sprite_y) = anchor_to_sprite_origin(*buf.area(), walk_anchor);
+    let walk_matches =
+        count_sprite_symbol_matches(&buf, sprites::walk_sprite(3, 1), sprite_x, sprite_y);
+    let blink_matches =
+        count_sprite_symbol_matches(&buf, sprites::pose_sprite(3, 1, true), sprite_x, sprite_y);
+
+    assert!(
+        walk_matches >= 10,
+        "Expected to match the walk frame at the live anchor, found only {walk_matches} cells"
+    );
+    assert!(
+        walk_matches > blink_matches,
+        "Walking render should prefer walk frames over blink pose frames ({walk_matches} vs {blink_matches})"
+    );
 }
 
 #[test]

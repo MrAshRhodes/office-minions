@@ -72,8 +72,6 @@ struct DeskSlot {
     desk_y: u16,
     /// Y position of sprite (relative to cluster y0) — can precede desk
     sprite_y: u16,
-    /// Y position of label (relative to cluster y0)
-    label_y: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -194,7 +192,6 @@ fn desk_slots(cluster_y0: u16) -> [DeskSlot; 8] {
         desk_x: 0,
         desk_y: 0,
         sprite_y: 0,
-        label_y: 0,
     });
 
     // Top row: sprite is above the desk
@@ -205,7 +202,6 @@ fn desk_slots(cluster_y0: u16) -> [DeskSlot; 8] {
             desk_x,
             desk_y: top_desk_y,
             sprite_y: sprite_y_top,
-            label_y: sprite_y_top + LABEL_OFFSET,
         };
     }
 
@@ -217,7 +213,6 @@ fn desk_slots(cluster_y0: u16) -> [DeskSlot; 8] {
             desk_x,
             desk_y: bot_desk_y,
             sprite_y: sprite_y_bot,
-            label_y: sprite_y_bot + LABEL_OFFSET,
         };
     }
 
@@ -635,27 +630,33 @@ fn render_water_cooler(x: u16, y: u16, buf: &mut Buffer, area: Rect) {
 /// The data layer (handle_fs_event) enforces config.max_agents; this function
 /// is a safe fallback using the actual slot count rather than the old hard-coded 8.
 fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
-    let x0 = area.left() + WALL_COLS;
-    let x1 = area.right().saturating_sub(WALL_COLS);
-    let interior_width = x1.saturating_sub(x0);
-    let cluster_x0 = x0 + interior_width.saturating_sub(CLUSTER_WIDTH) / 2;
-    let cluster_y0 = area.top() + WALL_ROWS;
-
-    let slots = desk_slots(cluster_y0);
-    let displayed = agents.len().min(slots.len());
-    if displayed == 0 {
+    let max_displayed = desk_slots(0).len();
+    if agents.is_empty() {
         return;
     }
 
-    for (i, agent) in agents.iter().take(displayed).enumerate() {
-        let slot = &slots[i];
-        let sprite_x = cluster_x0 + slot.desk_x;
-        let sprite_y = slot.sprite_y;
-        let label_y = slot.label_y;
+    let mut used_slots = [false; 8];
+    for agent in agents.iter().take(max_displayed) {
+        let slot_idx = if agent.desk_slot < max_displayed && !used_slots[agent.desk_slot] {
+            agent.desk_slot
+        } else {
+            used_slots
+                .iter()
+                .position(|used| !*used)
+                .unwrap_or(max_displayed.saturating_sub(1))
+        };
+        used_slots[slot_idx] = true;
 
-        // Render the pose-indexed sprite (selects pose based on activity and blink state)
-        let pose = agent.activity.pose_index();
-        let sprite = sprites::pose_sprite(agent.persona, pose, agent.is_blinking);
+        let render_anchor = agent_render_anchor(agent, slot_idx);
+        let (sprite_x, sprite_y) = anchor_to_sprite_origin(area, render_anchor);
+        let label_y = anchor_to_label_row(area, render_anchor)
+            .min(area.bottom().saturating_sub(STATUS_BAR_ROWS + 1));
+        let sprite = if let Some(walk) = &agent.walk {
+            sprites::walk_sprite(agent.persona, walk.frame)
+        } else {
+            let pose = agent.activity.pose_index();
+            sprites::pose_sprite(agent.persona, pose, agent.is_blinking)
+        };
         sprites::render_sprite(sprite, sprite_x, sprite_y, buf);
 
         // Apply status tint over the sprite, passing fade and flash state
@@ -668,6 +669,9 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
             agent.fade_progress,
             agent.flash_ticks,
         );
+        if agent.walk.is_some() {
+            apply_walk_emphasis(sprite, sprite_x, sprite_y, buf);
+        }
 
         // Speech bubble (if active and agent is fully visible)
         if let Some(text) = &agent.bubble_text {
@@ -685,7 +689,7 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
         // DIM the label when agent is fading in/out.
         let label = agent.label();
         let label_len = label.chars().count() as u16;
-        let label_x = cluster_x0 + slot.desk_x + (SLOT_WIDTH.saturating_sub(label_len)) / 2;
+        let label_x = clamp_label_x(area, sprite_x, label_len);
         let mut label_style = Style::default()
             .fg(Color::White)
             .bg(palette::BG_DARK)
@@ -701,6 +705,46 @@ fn render_agents(area: Rect, buf: &mut Buffer, agents: &[AgentState]) {
                     .set_symbol(&ch.to_string())
                     .set_style(label_style);
             }
+        }
+    }
+}
+
+fn agent_render_anchor(agent: &AgentState, resolved_slot_idx: usize) -> GridPos {
+    let declared_desk_anchor = desk_anchor(agent.desk_slot);
+    if agent.walk.is_some() || agent.fading_out || agent.walk_anchor != declared_desk_anchor {
+        agent.walk_anchor
+    } else {
+        desk_anchor(resolved_slot_idx)
+    }
+}
+
+fn clamp_label_x(area: Rect, sprite_x: u16, label_len: u16) -> u16 {
+    let desired = sprite_x
+        .saturating_add(FOOT_ANCHOR_X as u16)
+        .saturating_sub(label_len / 2);
+    let min_x = area.left() + WALL_COLS;
+    let max_x = area
+        .right()
+        .saturating_sub(WALL_COLS)
+        .saturating_sub(label_len);
+    desired.clamp(min_x, max_x)
+}
+
+fn apply_walk_emphasis(sprite: &sprites::Sprite, x0: u16, y0: u16, buf: &mut Buffer) {
+    let area = *buf.area();
+    let emphasis = Style::default().add_modifier(Modifier::BOLD);
+    for row in 0..7u16 {
+        for col in 0..7u16 {
+            let x = x0.saturating_add(col);
+            let y = y0.saturating_add(row);
+            if x >= area.right() || y >= area.bottom() || x < area.left() || y < area.top() {
+                continue;
+            }
+            if sprite[row as usize][col as usize].0 == " " || buf[(x, y)].symbol() == " " {
+                continue;
+            }
+            let style = buf[(x, y)].style().patch(emphasis);
+            buf[(x, y)].set_style(style);
         }
     }
 }
@@ -737,14 +781,27 @@ fn render_speech_bubble(
     //               tail row + top border row + text row (below)
 
     // Center bubble over sprite col 3 (middle of the 7-wide sprite)
-    let bubble_x = sprite_x.saturating_add(3).saturating_sub(bubble_w / 2);
+    let min_x = area.left() + WALL_COLS;
+    let max_x = area
+        .right()
+        .saturating_sub(WALL_COLS)
+        .saturating_sub(bubble_w);
+    let bubble_x = sprite_x
+        .saturating_add(FOOT_ANCHOR_X as u16)
+        .saturating_sub(bubble_w / 2)
+        .clamp(min_x, max_x);
 
     // Determine whether to render above or below.
     // Above: tail is at sprite_y - 1, top border at sprite_y - 3, text at sprite_y - 2.
     // Below: tail is at sprite_y + SPRITE_HEIGHT, top border at sprite_y + SPRITE_HEIGHT + 1,
     //        text at sprite_y + SPRITE_HEIGHT + 2.
     let above_y = sprite_y.saturating_sub(4); // top border row when rendering above (4 rows: border+text+border+tail)
-    let render_above = above_y >= area.top().saturating_add(WALL_ROWS);
+    let above_fits = above_y >= area.top().saturating_add(WALL_ROWS);
+    let below_bottom = sprite_y
+        .saturating_add(SPRITE_HEIGHT as u16)
+        .saturating_add(3);
+    let below_fits = below_bottom < area.bottom().saturating_sub(STATUS_BAR_ROWS);
+    let render_above = above_fits || !below_fits;
 
     let border_style = Style::default().fg(border_color).bg(palette::BG_DARK);
     let text_style = Style::default().fg(Color::White).bg(palette::BG_DARK);
