@@ -30,7 +30,7 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 - [x] **FILTER-01**: By default, agents are filtered to match the current working directory ($PWD)
 - [x] **FILTER-02**: `--all` flag shows agents from all projects (v1.0 behavior)
 - [x] **FILTER-03**: `--project-dir` flag allows explicit project directory override
-- [ ] **FILTER-04**: Clear "no agents found" message when filter matches zero sessions (not just empty office)
+- [x] **FILTER-04**: Clear "no agents found" message when filter matches zero sessions (not just empty office)
 - [x] **FILTER-05**: Filter uses full cwd path from JSONL, not display name, with correct path encoding
 
 ## v2 Requirements
@@ -79,7 +79,7 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 | FILTER-01 | Phase 6 | Complete |
 | FILTER-02 | Phase 6 | Complete |
 | FILTER-03 | Phase 6 | Complete |
-| FILTER-04 | Phase 6 | Pending |
+| FILTER-04 | Phase 6 | Complete |
 | FILTER-05 | Phase 6 | Complete |
 
 **Coverage:**

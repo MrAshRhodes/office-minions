@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Sprite Improvements
 status: planning
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-03-14T09:58:48.632Z"
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-03-14T10:05:32.084Z"
 last_activity: "2026-03-14 — v1.1 roadmap created; 3 phases defined (6: Filter, 7: Sprites, 8: Walking)"
 progress:
   total_phases: 3
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 2
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -47,6 +47,7 @@ Progress: [░░░░░░░░░░] 0%
 
 *v1.1 metrics will accumulate as plans complete*
 | Phase 06-project-directory-filter P01 | 7 | 1 tasks | 6 files |
+| Phase 06-project-directory-filter P02 | 8 | 1 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -59,6 +60,8 @@ Progress: [░░░░░░░░░░] 0%
 - [Phase 06]: FilterMode::Cwd is the default (not All) — default invocation uses current_dir per FILTER-01
 - [Phase 06]: Filtering in scan_claude_projects happens BEFORE truncate(8) — filtered sessions never steal desk slots
 - [Phase 06]: extract_cwd_from_file scans ALL lines backwards — defends against progress-trailing JSONL files (Pitfall 4)
+- [Phase 06]: render_filter_empty_state hints only --all (not --project-dir) per locked CONTEXT.md decision
+- [Phase 06]: Filter path thread-through: mod.rs extracts Option<&Path> from FilterMode, passes to render_office and render_status_bar
 
 ### Pending Todos
 
@@ -70,6 +73,6 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-Last session: 2026-03-14T09:58:48.630Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-03-14T10:05:32.081Z
+Stopped at: Completed 06-02-PLAN.md
 Resume file: None
