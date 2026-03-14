@@ -3,7 +3,7 @@
 ## Milestones
 
 - **v1.0 MVP** — Phases 1-5 (shipped 2026-03-14)
-- **v1.1 Sprite Improvements** — Phases 6-8 (in progress)
+- **v1.1 Sprite Improvements** — Phases 6-10 (audit gap closure in progress as of 2026-03-14)
 
 ## Phases
 
@@ -20,17 +20,21 @@ Full details: `.planning/milestones/v1.0-ROADMAP.md`
 
 </details>
 
-### v1.1 Sprite Improvements (In Progress)
+### v1.1 Sprite Improvements (Gap Closure In Progress)
 
-**Milestone Goal:** Transform the office from static desk-bound agents into a lively scene with detailed, colourful sprites that walk between locations, scoped to the current project directory.
+**Milestone Goal:** Transform the office from static desk-bound agents into a lively scene with detailed, colourful sprites that walk between locations, scoped to the current project directory, with archive-ready verification coverage.
 
 ## Phase Summary
 
 - [x] **Phase 6: Project Directory Filter** - Scope the office display to the current working directory by default (completed 2026-03-14)
 - [x] **Phase 7: Sprite Redesign** - Replace the old persona set with a full 30-worker + Easter egg 7x7 sprite roster (completed 2026-03-14)
-- [ ] **Phase 8: Walking Animations** - Agents walk between desk and activity zones via A* pathfinding on state change
+- [x] **Phase 8: Walking Animations** - Agents walk between desk and activity zones via A* pathfinding on state change (completed 2026-03-14)
+- [ ] **Phase 9: Sprite Verification Closure** - Restore phase-level verification evidence for the sprite redesign requirements
+- [ ] **Phase 10: Walking Verification and Live Proof** - Restore walking verification evidence and archive a real filtered-session proof
 
 ## Phase Details
+
+**Audit status:** The 2026-03-14 milestone audit reopened v1.1 because Phases 7 and 8 were closed without phase-level `VERIFICATION.md` artifacts and there is no archived live proof of filtered walking outside debug mode.
 
 ### Phase 6: Project Directory Filter
 **Goal**: Users can scope the office to only show agents from their current project, eliminating noise from unrelated sessions
@@ -75,11 +79,43 @@ Plans:
   3. Walking agents render at their current path position, not frozen at the desk slot, with their position updating each tick
   4. The blink cycle is suppressed during walking so walk frames display cleanly; after arriving, blink resumes
   5. Speech bubbles and fade animations follow the agent's walk position correctly — no detachment from the sprite during movement
-**Plans**: TBD
+**Plans:** 3/3 plans complete
+Plans:
+- [x] 08-01-PLAN.md — Office geometry seam, walkable anchors, and canonical collision map
+- [x] 08-02-PLAN.md — Walking state, desk/activity target routing, cadence, and blink suppression
+- [x] 08-03-PLAN.md — Anchor-based renderer, moving overlays, and approved live debug verification
+
+### Phase 9: Sprite Verification Closure
+**Goal**: Rebuild the missing audit evidence for Phase 7 so sprite requirements are backed by phase-level verification instead of summary claims alone
+**Depends on**: Phase 7 (implementation exists but verification is missing)
+**Requirements**: SPRITE-01, SPRITE-02, SPRITE-03, SPRITE-04, SPRITE-05, SPRITE-06, SPRITE-07
+**Gap Closure**: Closes the audit requirement gaps for `SPRITE-01` through `SPRITE-07` and restores the sprite half of the milestone archive evidence chain
+**Success Criteria** (what must be TRUE):
+  1. `.planning/phases/07-sprite-redesign/07-VERIFICATION.md` exists and records passing verification for all seven sprite requirements
+  2. Verification evidence ties the Phase 7 summaries to concrete render, test, and manual proof rather than relying on summary frontmatter alone
+  3. Any missing or stale proof uncovered during verification is repaired before sign-off
+  4. A fresh milestone audit can trace each sprite requirement from roadmap to verification artifact without gaps
+**Plans:** Not planned yet
+Next:
+- [ ] `$gsd-plan-phase 9`
+
+### Phase 10: Walking Verification and Live Proof
+**Goal**: Rebuild the missing Phase 8 verification record and archive a real filtered-session proof that combines filters, sprites, walking, and moving overlays
+**Depends on**: Phase 6, Phase 8, Phase 9
+**Requirements**: WALK-01, WALK-02, WALK-03, WALK-04, WALK-05
+**Gap Closure**: Closes the audit requirement gaps for `WALK-01` through `WALK-05`, the Phase 6 -> Phase 8 integration gap, and the missing live filtered office scene proof
+**Success Criteria** (what must be TRUE):
+  1. `.planning/phases/08-walking-animations/08-VERIFICATION.md` exists and records passing verification for all five walking requirements
+  2. Archived proof exercises a real filtered-session office scene outside debug mode and covers filter path, walking motion, and moving overlays together
+  3. Verification evidence confirms speech bubbles and fade behavior stay attached during movement in the live filtered scenario
+  4. A fresh milestone audit can trace Phases 6 through 8 through a complete requirements-to-verification chain
+**Plans:** Not planned yet
+Next:
+- [ ] `$gsd-plan-phase 10`
 
 ## Progress
 
-**Execution Order:** 6 -> 7 -> 8
+**Execution Order:** 6 -> 7 -> 8 -> 9 -> 10
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -90,4 +126,6 @@ Plans:
 | 5. Polish and Distribution | v1.0 | 3/3 | Complete | 2026-03-13 |
 | 6. Project Directory Filter | v1.1 | 2/2 | Complete | 2026-03-14 |
 | 7. Sprite Redesign | v1.1 | 4/4 | Complete | 2026-03-14 |
-| 8. Walking Animations | v1.1 | 0/? | Not started | - |
+| 8. Walking Animations | v1.1 | 3/3 | Complete | 2026-03-14 |
+| 9. Sprite Verification Closure | v1.1 | 0 planned | Pending | - |
+| 10. Walking Verification and Live Proof | v1.1 | 0 planned | Pending | - |

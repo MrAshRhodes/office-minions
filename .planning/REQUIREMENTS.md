@@ -9,13 +9,13 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 
 ### Sprite Art
 
-- [x] **SPRITE-01**: All 6 persona sprites redesigned in 32-bit game console style (Sonic/Mario era) at 7x7 cell dimensions with per-cell RGB colours
-- [x] **SPRITE-02**: Each persona has visually distinct silhouette (hair shape, accessory) recognizable without colour
-- [x] **SPRITE-03**: 3 activity poses per persona (idle, working, waiting) redesigned to match new art style
-- [x] **SPRITE-04**: Blink variants for all 3 poses per persona
-- [x] **SPRITE-05**: 2 walk-cycle pose frames per persona for walking animation
-- [x] **SPRITE-06**: Desk slot layout, tint loops, speech bubble offsets, and size guard updated for 7x7 dimensions
-- [x] **SPRITE-07**: Rare Easter egg sprites inspired by 32-bit era game characters (Sonic, Mario, etc.) randomly assigned with low probability as a hidden delight for users
+- [ ] **SPRITE-01**: All 6 persona sprites redesigned in 32-bit game console style (Sonic/Mario era) at 7x7 cell dimensions with per-cell RGB colours
+- [ ] **SPRITE-02**: Each persona has visually distinct silhouette (hair shape, accessory) recognizable without colour
+- [ ] **SPRITE-03**: 3 activity poses per persona (idle, working, waiting) redesigned to match new art style
+- [ ] **SPRITE-04**: Blink variants for all 3 poses per persona
+- [ ] **SPRITE-05**: 2 walk-cycle pose frames per persona for walking animation
+- [ ] **SPRITE-06**: Desk slot layout, tint loops, speech bubble offsets, and size guard updated for 7x7 dimensions
+- [ ] **SPRITE-07**: Rare Easter egg sprites inspired by 32-bit era game characters (Sonic, Mario, etc.) randomly assigned with low probability as a hidden delight for users
 
 ### Walking
 
@@ -64,18 +64,18 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SPRITE-01 | Phase 7 | Complete |
-| SPRITE-02 | Phase 7 | Complete |
-| SPRITE-03 | Phase 7 | Complete |
-| SPRITE-04 | Phase 7 | Complete |
-| SPRITE-05 | Phase 7 | Complete |
-| SPRITE-06 | Phase 7 | Complete |
-| SPRITE-07 | Phase 7 | Complete |
-| WALK-01 | Phase 8 | Pending |
-| WALK-02 | Phase 8 | Pending |
-| WALK-03 | Phase 8 | Pending |
-| WALK-04 | Phase 8 | Pending |
-| WALK-05 | Phase 8 | Pending |
+| SPRITE-01 | Phase 9 | Pending |
+| SPRITE-02 | Phase 9 | Pending |
+| SPRITE-03 | Phase 9 | Pending |
+| SPRITE-04 | Phase 9 | Pending |
+| SPRITE-05 | Phase 9 | Pending |
+| SPRITE-06 | Phase 9 | Pending |
+| SPRITE-07 | Phase 9 | Pending |
+| WALK-01 | Phase 10 | Pending |
+| WALK-02 | Phase 10 | Pending |
+| WALK-03 | Phase 10 | Pending |
+| WALK-04 | Phase 10 | Pending |
+| WALK-05 | Phase 10 | Pending |
 | FILTER-01 | Phase 6 | Complete |
 | FILTER-02 | Phase 6 | Complete |
 | FILTER-03 | Phase 6 | Complete |
@@ -86,7 +86,9 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 - v1.1 requirements: 17 total
 - Mapped to phases: 17
 - Unmapped: 0
+- Complete: 5
+- Pending re-verification: 12
 
 ---
 *Requirements defined: 2026-03-14*
-*Last updated: 2026-03-14 — Phase 7 approved and closed; all sprite requirements complete*
+*Last updated: 2026-03-14 — milestone audit reopened sprite and walking requirements; gap closure phases 9-10 pending*
