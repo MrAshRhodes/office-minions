@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Sprite Improvements
-status: roadmap_ready
-stopped_at: roadmap_created
-last_updated: "2026-03-14T09:00:00.000Z"
-last_activity: 2026-03-14 — v1.1 roadmap created (Phases 6-8)
+status: planning
+stopped_at: Phase 6 context gathered
+last_updated: "2026-03-14T09:36:47.723Z"
+last_activity: "2026-03-14 — v1.1 roadmap created; 3 phases defined (6: Filter, 7: Sprites, 8: Walking)"
 progress:
   total_phases: 3
   completed_phases: 0
@@ -66,6 +66,6 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-Last session: 2026-03-14T09:00:00.000Z
-Stopped at: Roadmap created — ready to plan Phase 6
-Resume file: None
+Last session: 2026-03-14T09:36:47.720Z
+Stopped at: Phase 6 context gathered
+Resume file: .planning/phases/06-project-directory-filter/06-CONTEXT.md
