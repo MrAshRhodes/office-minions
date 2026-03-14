@@ -5,7 +5,7 @@ milestone_name: null
 status: idle
 stopped_at: null
 last_updated: "2026-03-14T09:45:00.000Z"
-last_activity: 2026-03-14 — v1.0 milestone completed and archived
+last_activity: 2026-03-14 — Completed quick task 1: tidy up repo for next milestone
 progress:
   total_phases: 0
   completed_phases: 0
@@ -35,6 +35,12 @@ Next: `/gsd:new-milestone` to start v1.1
 2. Redesign sprites with detailed colourful characters (area: ui)
 3. Animate sprites walking around office when working (area: ui)
 4. Filter agents to current project directory only (area: general)
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 1 | Tidy up repo for next milestone | 2026-03-14 | c39f800 | [1-tidy-up-the-repo](./quick/1-tidy-up-the-repo-of-any-unnecessary-file/) |
 
 ## Session Continuity
 
