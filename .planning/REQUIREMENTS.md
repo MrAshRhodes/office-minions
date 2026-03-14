@@ -89,4 +89,4 @@ Requirements for v1.1 Sprite Improvements milestone. Each maps to roadmap phases
 
 ---
 *Requirements defined: 2026-03-14*
-*Last updated: 2026-03-14 — Phase 7 automated execution complete; Easter egg requirement marked done*
+*Last updated: 2026-03-14 — Phase 7 approved and closed; all sprite requirements complete*

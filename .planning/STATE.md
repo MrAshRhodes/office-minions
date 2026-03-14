@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Sprite Improvements
 status: awaiting_input
-stopped_at: Awaiting visual approval for 07-sprite-redesign-04-PLAN.md
-last_updated: "2026-03-14T13:52:41Z"
-last_activity: "2026-03-14 — 07-03 complete; full test suite and clippy green; Phase 7 waiting on visual verification checkpoint"
+stopped_at: Phase 7 complete; next action is to plan Phase 8 walking animations
+last_updated: "2026-03-14T14:19:51Z"
+last_activity: "2026-03-14 — Phase 7 completed after visual approval; renderer-fidelity follow-up captured as a todo"
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 6
-  completed_plans: 5
-  percent: 83
+  completed_plans: 6
+  percent: 67
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-14)
 
 **Core value:** Users can see at a glance what every running Claude Code agent is doing, represented as animated characters in a charming ASCII office
-**Current focus:** v1.1 Sprite Improvements — Phase 7 visual verification checkpoint
+**Current focus:** v1.1 Sprite Improvements — prepare Phase 8 walking animations
 
 ## Current Position
 
-Phase: 7 of 8 (Sprite Redesign) — visual verification checkpoint
-Plan: 07-04-PLAN.md
-Status: Awaiting human verification
-Last activity: 2026-03-14 — 07-03 complete; automated validation for 07-04 passed; waiting on visual approval
+Phase: 8 of 8 (Walking Animations) — ready for planning
+Plan: None yet
+Status: Phase 7 complete; awaiting next planning/execution step
+Last activity: 2026-03-14 — Phase 7 approved and closed; next work is Phase 8 planning
 
-Progress: [████████░░] 83%
+Progress: [███████░░░] 67%
 
 ## Performance Metrics
 
@@ -73,6 +73,8 @@ Progress: [████████░░] 83%
 - [Phase 07-sprite-redesign]: Remaining personas and Easter eggs are generated into `POSES`/`BLINK_POSES`/`WALK_POSES` via metadata-driven `LazyLock` tables instead of hand-writing 125 extra const sprites
 - [Phase 07-sprite-redesign]: Regular persona pool and Easter egg pool are shuffled separately; regular assignments never consume Easter egg indices and Easter eggs stay unique until their pool is exhausted
 - [Phase 07-sprite-redesign]: Automated validation now covers the 40-persona roster end-to-end, including a multi-agent 7x7 office render test and a clippy-clean codebase
+- [Phase 07-sprite-redesign]: Status tint now preserves sprite foreground colours and uses a subtle background glow/modifier pass instead of flattening characters into monochrome blocks
+- [Phase 07-sprite-redesign]: Phase 7 was accepted as the terminal-native implementation; higher-fidelity Kitty/Sixel renderer exploration is deferred to a tracked ui todo
 
 ### Pending Todos
 
@@ -81,11 +83,11 @@ Progress: [████████░░] 83%
 
 ### Blockers/Concerns
 
-- [Phase 07 checkpoint]: Human visual verification of `cargo run -- --debug --no-splash` is still pending before Phase 7 can be marked complete
+- [Phase 08 planning]: Walking animations are not planned yet; next step is to author the Phase 8 execution plan
 - [Phase 8 pre-condition]: OfficeMap walkable cell bounds must be verified against actual `render/office.rs` constants before building collision grid — a debug render mode (draw walkable cells) is the recommended validation approach
 
 ## Session Continuity
 
-Last session: 2026-03-14T13:52:41Z
-Stopped at: Awaiting visual approval for 07-sprite-redesign-04-PLAN.md
+Last session: 2026-03-14T14:19:51Z
+Stopped at: Phase 7 complete; next action is to plan Phase 8 walking animations
 Resume file: None

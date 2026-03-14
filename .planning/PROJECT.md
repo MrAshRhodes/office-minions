@@ -10,12 +10,12 @@ Users can see at a glance what every running Claude Code agent is doing, represe
 
 ## Current State
 
-**Version:** v1.0 (shipped 2026-03-14)
+**Version:** v1.1 in progress (v1.0 shipped 2026-03-14)
 **Rust LOC:** 5,713 across 81 files
 **Tech stack:** Rust 1.86, ratatui 0.30, crossterm 0.28, notify 8.2, clap 4.6
-**Tests:** 117 passing
+**Tests:** 158 passing
 
-Fully functional TUI binary with live JSONL integration, 6 persona sprites with activity-mapped poses, speech bubbles, fade animations, and a clap CLI. Ready for `cargo publish`.
+Fully functional TUI binary with live JSONL integration, current-project filtering, a 40-persona 7x7 sprite roster, speech bubbles, fade animations, and a clap CLI. Ready for Phase 8 walking work and eventual `cargo publish`.
 
 ## Current Milestone: v1.1 Sprite Improvements
 
@@ -44,8 +44,8 @@ Fully functional TUI binary with live JSONL integration, 6 persona sprites with 
 ### Active
 
 - [ ] Agent walking animations with A* pathfinding between locations
-- [ ] Redesigned sprites with detailed colourful characters
-- [ ] Filter agents to current project directory only
+- [x] Redesigned sprites with detailed colourful characters
+- [x] Filter agents to current project directory only
 
 ### Out of Scope
 

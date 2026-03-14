@@ -27,7 +27,7 @@ Full details: `.planning/milestones/v1.0-ROADMAP.md`
 ## Phase Summary
 
 - [x] **Phase 6: Project Directory Filter** - Scope the office display to the current working directory by default (completed 2026-03-14)
-- [ ] **Phase 7: Sprite Redesign** - Replace the old persona set with a full 30-worker + Easter egg 7x7 sprite roster
+- [x] **Phase 7: Sprite Redesign** - Replace the old persona set with a full 30-worker + Easter egg 7x7 sprite roster (completed 2026-03-14)
 - [ ] **Phase 8: Walking Animations** - Agents walk between desk and activity zones via A* pathfinding on state change
 
 ## Phase Details
@@ -58,12 +58,12 @@ Plans:
   4. Desk slot layout, speech bubble offsets, and status tint loops all function correctly at 7x7 dimensions (no clipping, misalignment, or blank-cell detection failures)
   5. Existing fade-in, fade-out, and status flash animations continue to work correctly with the redesigned sprites
   6. Rare Easter egg sprites (inspired by Sonic, Mario, etc.) are randomly assigned with low probability — a hidden delight for users
-**Plans:** 3/4 plans executed
+**Plans:** 4/4 plans complete
 Plans:
 - [x] 07-01-PLAN.md — 7x7 type infrastructure, layout constants, blink macro, tests, persona pool shuffle
 - [x] 07-02-PLAN.md — Sprite art for personas 0-14 (15 office workers, all poses + walk frames)
 - [x] 07-03-PLAN.md — Sprite art for personas 15-29 + Easter eggs, final POSES/BLINK_POSES/WALK_POSES arrays
-- [ ] 07-04-PLAN.md — Integration test fixes and visual verification checkpoint (automated checks complete; visual approval pending)
+- [x] 07-04-PLAN.md — Integration test fixes, palette-preserving render corrections, and approved visual verification checkpoint
 
 ### Phase 8: Walking Animations
 **Goal**: Agents visually walk between their desk and activity zones when their state changes, with A* pathfinding that routes around furniture
@@ -89,5 +89,5 @@ Plans:
 | 4. Live JSONL Integration | v1.0 | 3/3 | Complete | 2026-03-13 |
 | 5. Polish and Distribution | v1.0 | 3/3 | Complete | 2026-03-13 |
 | 6. Project Directory Filter | v1.1 | 2/2 | Complete | 2026-03-14 |
-| 7. Sprite Redesign | 3/4 | In Progress |  | - |
+| 7. Sprite Redesign | v1.1 | 4/4 | Complete | 2026-03-14 |
 | 8. Walking Animations | v1.1 | 0/? | Not started | - |
