@@ -44,8 +44,8 @@ Full details: `.planning/milestones/v1.0-ROADMAP.md`
   5. Filter correctly matches paths using full JSONL cwd encoding, not just the folder basename (no false positives from projects sharing the same directory name)
 **Plans:** 2/2 plans complete
 Plans:
-- [ ] 06-01-PLAN.md — CLI flags, FilterMode enum, SessionInfo.cwd, scan/event filtering (data layer)
-- [ ] 06-02-PLAN.md — Empty state overlay, filter-aware status bar (render layer)
+- [x] 06-01-PLAN.md — CLI flags, FilterMode enum, SessionInfo.cwd, scan/event filtering (data layer)
+- [x] 06-02-PLAN.md — Empty state overlay, filter-aware status bar (render layer)
 
 ### Phase 7: Sprite Redesign
 **Goal**: All 6 persona sprites are replaced with detailed, colourful 7x7 character art that remains visually distinct without relying on colour alone
@@ -58,7 +58,12 @@ Plans:
   4. Desk slot layout, speech bubble offsets, and status tint loops all function correctly at 7x7 dimensions (no clipping, misalignment, or blank-cell detection failures)
   5. Existing fade-in, fade-out, and status flash animations continue to work correctly with the redesigned sprites
   6. Rare Easter egg sprites (inspired by Sonic, Mario, etc.) are randomly assigned with low probability — a hidden delight for users
-**Plans**: TBD
+**Plans:** 4 plans
+Plans:
+- [ ] 07-01-PLAN.md — 7x7 type infrastructure, layout constants, blink macro, tests, persona pool shuffle
+- [ ] 07-02-PLAN.md — Sprite art for personas 0-14 (15 office workers, all poses + walk frames)
+- [ ] 07-03-PLAN.md — Sprite art for personas 15-29 + Easter eggs, final POSES/BLINK_POSES/WALK_POSES arrays
+- [ ] 07-04-PLAN.md — Integration test fixes and visual verification checkpoint
 
 ### Phase 8: Walking Animations
 **Goal**: Agents visually walk between their desk and activity zones when their state changes, with A* pathfinding that routes around furniture
@@ -74,7 +79,7 @@ Plans:
 
 ## Progress
 
-**Execution Order:** 6 → 7 → 8
+**Execution Order:** 6 -> 7 -> 8
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -83,6 +88,6 @@ Plans:
 | 3. Animation and State Machine | v1.0 | 2/2 | Complete | 2026-03-13 |
 | 4. Live JSONL Integration | v1.0 | 3/3 | Complete | 2026-03-13 |
 | 5. Polish and Distribution | v1.0 | 3/3 | Complete | 2026-03-13 |
-| 6. Project Directory Filter | 2/2 | Complete   | 2026-03-14 | - |
-| 7. Sprite Redesign | v1.1 | 0/? | Not started | - |
+| 6. Project Directory Filter | v1.1 | 2/2 | Complete | 2026-03-14 |
+| 7. Sprite Redesign | v1.1 | 0/4 | Planning complete | - |
 | 8. Walking Animations | v1.1 | 0/? | Not started | - |
